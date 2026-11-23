@@ -89,7 +89,10 @@ pautaPlats:[
 - Plan de medios del área editorial de Radios (hoja "PLAN DE MEDIOS", encabezado desde la columna B):
   `MARCA | CAMPAÑA` arriba dan cliente y campaña; columnas `RADIO` (= ORIGEN, celda combinada que se arrastra a las
   filas siguientes, `origenCarry`), `FORMATO` (= tipo de contenido, si no hay `TIPO DE CONTENIDO`), `TEMA A TRATAR`
-  (= temática), `TOTAL DERECHOS` (= cantidad), `IMPRESIONES/ IMPACTOS` y `VALOR NETO`. Referencia "NA" se ignora.
+  (= temática), `TOTAL DERECHOS` (= cantidad), `IMPRESIONES/ IMPACTOS`, `VALOR UNITARIO` y `VALOR NETO`. Referencia "NA" se ignora.
+  Con `TOTAL DERECHOS` las impresiones de la fila son el total de las piezas y se dividen por la cantidad (`impEsTotal`).
+  `VALOR UNITARIO` (`precioUnit`) es el precio por pieza y no cuenta como inversión; sin él, precio = valor de la fila ÷ cantidad
+  (ej. 4 cápsulas × $1.000.000 = $4.000.000).
   El pareo por palabra clave de radio no pide confirmación aunque la plataforma no calce con el catálogo.
 - El libro puede traer la plantilla vacía ("Pauta editorial") y la pauta llenada en otra hoja ("Propuesta Radio"):
   `parsePautaXLSX` usa la hoja visible con más formatos.

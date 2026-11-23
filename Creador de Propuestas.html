@@ -7369,6 +7369,8 @@ function detectPautaHeaderMap(cells){
     else if(/formato[\s_]*id|^id formato/.test(n)) map.fmtId=i;
     else if(n==='formato'||n==='formatos'){ if(formatoCol==null) formatoCol=i; }
     else if(/\bcpm\b/.test(n)&&!n.includes('tipo')) map.cpm=i;
+    // "VALOR UNITARIO" es el precio por pieza, no la inversión de la fila
+    else if(/unitari/.test(n)&&/valor|precio|tarifa/.test(n)) map.precioUnit=i;
     else if(/inversion|^inv\b|bruto|^valor|^monto/.test(n)&&!/tipo|dto|descuento|%/.test(n)){
       if(/neta|neto|final/.test(n)){ if(map.invNeta==null) map.invNeta=i; }
       else if(map.invBruta==null) map.invBruta=i;
@@ -7382,7 +7384,9 @@ function detectPautaHeaderMap(cells){
     else if(n.includes('presencia')||(n.includes('marca')&&!n.includes('tematica'))) map.marca=i;
     else if(n.includes('tematica')||n.includes('descripcion')||/^tema\b/.test(n)) map.tematica=i;
     else if(n.includes('referencia')) map.ref=i;
-    else if(n.startsWith('cant')||/^total derechos?$/.test(n)) map.cant=i;
+    else if(n.startsWith('cant')) map.cant=i;
+    // Plan de medios de Radios: TOTAL DERECHOS = cantidad; ahí las impresiones de la fila son el total de las piezas
+    else if(/^total derechos?$/.test(n)){ map.cant=i; map.impEsTotal=true; }
     else if(n.includes('plataforma')){
       if(map.plat==null) map.plat=i;
       else map.platDetail=i;
@@ -7604,6 +7608,8 @@ function parsePautaRows(rawRows){
         referencia:pautaCellAt(cells,colMap.ref),
         qtyRaw:pautaCellAt(cells,colMap.cant)||'',
         fmtId:(pautaCellAt(cells,colMap.fmtId)||'').trim(),
+        precioUnit:colMap.precioUnit!=null?parsePautaNum(pautaCellAt(cells,colMap.precioUnit)):0,
+        impEsTotal:!!colMap.impEsTotal,
         plats
       };
       if(!pending.plats.length&&pending.plataforma){
@@ -7619,6 +7625,8 @@ function parsePautaRows(rawRows){
   });
   const entries=result.entries.map(e=>{
     if(!e.plats.length&&e.plataforma) e.plats.push({plat:e.plataforma,alc:0});
+    // Las impresiones del formato son por unidad: si la fila trae el total de las piezas, se divide por la cantidad
+    if(e.impEsTotal&&e.qty>1) e.plats.forEach(p=>{ p.alc=Math.round((+p.alc||0)/e.qty); });
     e.totalAlc=e.plats.reduce((a,p)=>a+(+p.alc||0),0);
     e.etapa=canonPautaEtapa(e.etapa)||e.etapa||'';
     e.medio=canonPautaOrigen(e.medio)||e.medio||'';
@@ -8857,8 +8865,10 @@ function applyPautaRadioEntry(f,s,entry,wasActive){
   // Plataformas del Excel con sus impresiones/impactos; una celda combinada ("Instagram+Tiktok") reparte el total en partes iguales
   const plats=(entry.plats||[]).filter(p=>cleanPautaPlatName(p.plat));
   if(plats.length) re.plats=plats.map(p=>({plat:cleanPautaPlatName(p.plat),alc:+p.alc||0}));
+  // Precio por pieza: VALOR UNITARIO si viene; si no, la inversión de la fila ÷ cantidad
   const inv=pautaEntryInvTotal(entry);
-  if(inv>0) re.precio=Math.round(inv/re.qty);
+  if(entry.precioUnit>0) re.precio=entry.precioUnit;
+  else if(inv>0) re.precio=Math.round(inv/re.qty);
   const prev=wasActive&&s.radioEntries?s.radioEntries.filter(x=>x.radio!==st):[];
   s.radioEntries=prev.concat(re);
   s.radio=s.radioEntries[0].radio;
