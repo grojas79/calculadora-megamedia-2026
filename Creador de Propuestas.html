@@ -6249,6 +6249,17 @@ async function exportarExcel(){
       borderRange(ws,dataRowN,1,dataRowN,NCOLS);
       dataRowN++;
     });
+    // IVA y total con IVA: informativos, bajo el total neto y sin destacarlo
+    const ivaMonto=Math.round(tFinal*0.19);
+    [['IVA (19%)',`$${f0(ivaMonto)}`,false],['Total con IVA',`$${f0(tFinal+ivaMonto)}`,true]].forEach(([label,val,bold])=>{
+      const r=ws.addRow([]); r.height=16;
+      merge(ws,dataRowN,1,dataRowN,8);
+      sc(r,1,label,{bg:C.white,fg:C.grayDark,bold,sz:9,ha:'left'});
+      merge(ws,dataRowN,9,dataRowN,NCOLS);
+      sc(r,9,val,{bg:C.white,fg:C.grayDark,bold,sz:10,ha:'right'});
+      borderRange(ws,dataRowN,1,dataRowN,NCOLS);
+      dataRowN++;
+    });
     ws.addRow([]); dataRowN++;
 
     // ── KPI Cards
