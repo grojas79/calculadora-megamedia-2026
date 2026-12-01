@@ -264,8 +264,13 @@ input::-moz-placeholder,textarea::-moz-placeholder{color:var(--ph);opacity:1;fon
   border-radius:50%;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
   font-size:11px;line-height:1;padding:0;transition:.15s;font-family:inherit}
 .inf-card-del:hover{border-color:#ff5a5a;color:#ff5a5a;background:rgba(255,90,90,.06)}
+.inf-card-actions{display:inline-flex;align-items:center;gap:6px}
+.inf-card-dup{background:transparent;border:1px solid var(--bd2);color:var(--gr);height:20px;padding:0 8px;border-radius:99px;
+  font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;transition:.15s}
+.inf-card-dup:hover{border-color:var(--gr);background:rgba(0,200,150,.1)}
 .inf-card-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .inf-card-grid .full{grid-column:1/-1}
+.inf-card-grid .inf-tri{grid-column:1/-1;display:grid;grid-template-columns:1.5fr 1fr .7fr;gap:7px}
 .inf-card-grid label{font-size:10px;color:var(--tx2);margin-bottom:3px;display:block}
 .inf-card-grid input,.inf-card-grid select{width:100%;background:var(--dk3);border:1px solid var(--bd2);
   border-radius:var(--r3);padding:5px 7px;color:var(--tx);font-size:12px;outline:none;transition:.15s;font-family:inherit}
@@ -2209,6 +2214,13 @@ function isReactRow(r){
 // Datos obligatorios: programa en React y programa/bloque horario en DAI Tanda Programa.
 // Si falta alguno avisa, lleva al primer campo pendiente, lo marca y lo deja listo para escribir.
 function validarObligatorios(rows){
+  // Cantidad de cada influencer: obligatoria
+  const sinQty=rows.filter(r=>r.infDetailRow&&!(r.infQty>0));
+  if(sinQty.length){
+    showToast('Falta la cantidad de: '+sinQty.map(r=>r.infName).join(', '));
+    irACampoObligatorio(sinQty[0].f.id,'infq_'+sinQty[0].f.id+'_'+sinQty[0].infIdx);
+    return false;
+  }
   const faltan=rows.filter(r=>!r.infDetailRow&&!r.infTotalRow&&(isReactRow(r)||r.f.daiSlot)&&!getFmtMetaTag(r.f,r.f.id));
   const ids=[...new Set(faltan.map(r=>r.f.id))];
   if(!ids.length) return true;
@@ -2767,6 +2779,7 @@ const RADIO_STATIONS=['CAROLINA','ROMANTICA','INFINITA','DISNEY'];
 const RADIO_DEFAULT='CAROLINA';
 const RADIO_LABELS={CAROLINA:'Carolina',ROMANTICA:'Romántica',INFINITA:'Infinita',DISNEY:'Disney'};
 const radioCap=r=>RADIO_LABELS[r]||(r||RADIO_DEFAULT).charAt(0)+((r||RADIO_DEFAULT).slice(1)||'').toLowerCase();
+const INF_FORMATOS=['Reel','Story','Post','Live'];
 const INF_PLATAFORMAS=['Instagram','TikTok','YouTube','Instagram + TikTok','Instagram + YouTube','TikTok + YouTube','Instagram + TikTok + YouTube'];
 const WEB_PLATAFORMAS=['Redes Megamedia','Redes Radios','Mega','Meganoticias','Mega Go','Carolina','Romantica','Infinita','Disney'];
 const WEB_RADIO_PLATS=['Redes Radios','Carolina','Romantica','Infinita','Disney'];
@@ -3661,8 +3674,23 @@ function setInfluencerFlag(id,idx,field,val){
   recalcInfluencers(id);
   rerenderInfluencer(id);
 }
+// Plataformas que permiten publicar colaborativo con Mega (solo en ellas se pregunta y se muestra)
+const INF_COLAB_PLATS=['Instagram'];
+function infPlatsColab(plat){
+  return String(plat||'').split('+').map(p=>p.trim()).filter(p=>INF_COLAB_PLATS.includes(p));
+}
+function infEsColab(inf){return !!(inf&&inf.colab&&infPlatsColab(inf.plat).length);}
+// Plataforma + formato (Reel, Story, Post, Live) + colaborativo, tal como sale en la tabla, Excel y PDF
 function infDisplayPlat(inf){
-  return (inf.plat||'')+(inf.colab?' · Colaborativo con Mega':'');
+  const base=(inf.plat||'')+(inf.formato?' · '+inf.formato:'');
+  if(!infEsColab(inf)) return base;
+  const colab=infPlatsColab(inf.plat);
+  const varias=String(inf.plat||'').split('+').length>1;
+  return base+' · Colaborativo con Mega'+(varias?' en '+colab.join(' y '):'');
+}
+function setInfluencerPlat(id,idx,plat){
+  updInfluencerField(id,idx,'plat',plat);
+  rerenderInfluencer(id); // muestra u oculta "¿Colaborativo con Mega?"
 }
 // Usuario del influencer (@handle o URL). Propuestas antiguas guardaban el @handle en "name".
 function infUserRaw(inf){
@@ -3719,9 +3747,12 @@ function renderInfluencerGrid(f, s){
     return '<div class="inf-card" id="inf_card_'+id+'_'+idx+'">'
       +'<div class="inf-card-head">'
         +'<span class="inf-card-num">Influencer #'+(idx+1)+'</span>'
-        +(s.influencers.length>1
-          ? '<button type="button" class="inf-card-del" onclick="removeInfluencer(\''+id+'\','+idx+')" title="Quitar influencer" aria-label="Quitar">✕</button>'
-          : '')
+        +'<span class="inf-card-actions">'
+          +'<button type="button" class="inf-card-dup" onclick="duplicarInfluencer(\''+id+'\','+idx+')" title="Duplicar este influencer debajo">⧉ Duplicar</button>'
+          +(s.influencers.length>1
+            ? '<button type="button" class="inf-card-del" onclick="removeInfluencer(\''+id+'\','+idx+')" title="Quitar influencer" aria-label="Quitar">✕</button>'
+            : '')
+        +'</span>'
       +'</div>'
       +'<div class="inf-card-grid">'
         +'<div><label>Nombre</label>'
@@ -3730,12 +3761,25 @@ function renderInfluencerGrid(f, s){
         +'<div><label>Usuario</label>'
           +'<input type="text" value="'+escHtml(infUserRaw(inf))+'" placeholder="Ej: @karendtv"'
           +' oninput="updInfluencerField(\''+id+'\','+idx+',\'user\',this.value)"/></div>'
+        +'<div class="inf-tri">'
         +'<div><label>Plataforma</label>'
-          +'<select onchange="updInfluencerField(\''+id+'\','+idx+',\'plat\',this.value)">'+platOpts+'</select></div>'
-        +'<div><label>Alcance (manual)</label>'
+          +'<select onchange="setInfluencerPlat(\''+id+'\','+idx+',this.value)">'+platOpts+'</select></div>'
+        +'<div><label>Formato</label>'
+          +'<select onchange="updInfluencerField(\''+id+'\','+idx+',\'formato\',this.value)">'
+            +'<option value=""'+(inf.formato?'':' selected')+'>Elegir formato</option>'
+            +INF_FORMATOS.map(fm=>'<option value="'+fm+'"'+(inf.formato===fm?' selected':'')+'>'+fm+'</option>').join('')
+          +'</select></div>'
+        +'<div><label for="infq_'+id+'_'+idx+'">Cantidad <span style="color:#ff5a5a">*</span></label>'
+          +'<input type="text" id="infq_'+id+'_'+idx+'" inputmode="numeric" aria-required="true" placeholder="Ej: 3"'
+          +' value="'+((+inf.qty||0)>0?(+inf.qty):'')+'"'
+          +' oninput="this.value=this.value.replace(/\\D/g,\'\');updInfluencerField(\''+id+'\','+idx+',\'qty\',+this.value||0)"/></div>'
+        +'</div>'
+        +'<div class="full"><label>Alcance (manual)</label>'
           +'<input type="text" data-m="1" value="'+fmtMiles(+inf.reach||0)+'"'
           +' oninput="updInfluencerField(\''+id+'\','+idx+',\'reach\',parseMiles(this.value))"/></div>'
-        +'<div class="full">'+infYesNo(id,idx,'colab',inf.colab,'¿Colaborativo con Mega?')+'</div>'
+        +(infPlatsColab(inf.plat).length
+          ? '<div class="full">'+infYesNo(id,idx,'colab',inf.colab,'¿Colaborativo con Mega?'+(String(inf.plat).includes('+')?' (en '+infPlatsColab(inf.plat).join(' y ')+')':''))+'</div>'
+          : '')
         +'<div class="full'+(inf.patrocinado?' inf-patro':'')+'">'+infYesNo(id,idx,'patrocinado',inf.patrocinado,'¿Patrocinado?')
           +(inf.patrocinado
             ? '<label style="margin-top:6px">Impresiones patrocinadas adicionales</label>'
@@ -3799,6 +3843,19 @@ function addInfluencer(id){
   const s=STATE[id]; if(!s||!s.influencers) return;
   s.influencers.push({name:'',user:'',plat:'Instagram',reach:0,precio:0,patrocinado:false,impPatro:0,colab:false});
   rerenderInfluencer(id);
+}
+// Copia el influencer justo debajo, para cambiar formato/plataforma o poner otro influencer con los mismos datos
+function duplicarInfluencer(id, idx){
+  const s=STATE[id]; if(!s||!s.influencers||!s.influencers[idx]) return;
+  s.influencers.splice(idx+1,0,{...s.influencers[idx]});
+  rerenderInfluencer(id);
+  const card=document.getElementById('inf_card_'+id+'_'+(idx+1));
+  if(card){
+    card.scrollIntoView({behavior:'smooth',block:'center'});
+    card.classList.add('fmt-highlight');
+    setTimeout(()=>card.classList.remove('fmt-highlight'),1800);
+  }
+  showToast('Influencer duplicado');
 }
 function removeInfluencer(id, idx){
   const s=STATE[id]; if(!s||!s.influencers||s.influencers.length<=1) return;
@@ -4621,6 +4678,7 @@ function getRows(){
           bruto:0,desc:0,neto:0,imp:0,alc:0,cpm:0,
           infIdx,infName:nm,infPlat:infDisplayPlat(inf),
           infUser:infNameOnly(inf)?infUserLabel(inf):'',infUrl:infProfileUrl(inf),
+          infQty:Math.max(0,Math.round(+inf.qty||0)),
           infReach:reach,infImp:infImpTotal(inf),infDetailRow:true,
           impModified:infImpPatro(inf)>0
         });
@@ -4866,7 +4924,7 @@ function render(){
         <td class="desc-cell" style="color:var(--tx3);font-size:10px">—</td>
         <td>Precio fijo</td>
         <td class="num">${r.infInv>0?fM(r.infInv):'—'}</td>
-        <td class="num">1</td>
+        <td class="num">${r.infQty>0?r.infQty:'<span style="color:#ff5a5a">Falta</span>'}</td>
         <td class="num">—</td>
         <td class="num" style="color:var(--tx3)">${r.infInvNeto>0?fM(r.infInvNeto):'—'}</td>
         <td class="num${r.impModified?' patro':''}">${r.infImp>0?f0(r.infImp):'—'}</td>
@@ -6252,7 +6310,7 @@ async function exportarExcel(){
                ?{name:'Arial',color:{argb:C.lightBlue},size:9,underline:true}
                :{name:'Arial',color:{argb:C.black},size:9};
            }}
-          sc(r,6,1,{bg,fg:C.black,bold:true,sz:9,ha:'center'});
+          sc(r,6,row.infQty,{bg,fg:C.black,bold:true,sz:9,ha:'center'});
           sc(r,7,row.infPlat||'—',{bg:bgS,fg:C.black,sz:9,ha:'left',wrap:true});
           sc(r,8,row.infReach>0?row.infReach:'',{bg:bgS,fg:C.black,sz:9,ha:'right',nfmt:'#,##0'});
           sc(r,9,row.infImp>0?row.infImp:'',{bg:row.impModified?PATRO_BG:bg,fg:C.black,sz:9,ha:'right',nfmt:'#,##0',bold:!!row.impModified});
@@ -6700,7 +6758,7 @@ async function exportarPDF(){
           td('',{bg}),
           td((()=>{const u=row.infUser||(row.infUrl?row.infName:'');
             return !u?'':(row.infUrl?`<a href="${esc(row.infUrl)}" style="color:${C.lightBlue};text-decoration:underline">${esc(u)}</a>`:esc(u));})(),{bg,align:'center'}),
-          td(1,{bg,bold:true,align:'center'}),
+          td(row.infQty,{bg,bold:true,align:'center'}),
           td(esc(row.infPlat||'—'),{bg:bgS,align:'left'}),
           td(row.infReach>0?f0(row.infReach):'',{bg:bgS,align:'right'}),
           td(row.infImp>0?f0(row.infImp):'',{bg,align:'right'}),

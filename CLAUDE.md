@@ -31,13 +31,20 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
 - Influencers: cada influencer tiene Nombre (`name`) y Usuario (`user`, @handle o URL). En Excel y PDF el usuario va en la
   columna REFERENCIA como hipervínculo al perfil según la plataforma (`infProfileUrl`; la primera si son varias).
   Propuestas antiguas con el @handle en `name` se leen como usuario (`infUserRaw`/`infNameOnly`).
+- Formato por influencer (`formato`: Reel, Story, Post o Live, `INF_FORMATOS`), al lado de la plataforma; sale en la
+  plataforma detalle con `infDisplayPlat` ("Instagram · Reel · Colaborativo con Mega").
+- Cada tarjeta de influencer tiene "Duplicar" (`duplicarInfluencer`): copia todos sus datos justo debajo para cambiar
+  formato/plataforma o poner otro influencer.
+- Cantidad por influencer (`qty`, a mano) es obligatoria: `validarObligatorios` no deja exportar sin ella y lleva al campo
+  (`infq_<fmt>_<idx>`). Sale en la columna CANT.; alcance, impresiones e inversión del influencer son totales, no se multiplican.
 - Inversión por influencer (`precio`) y Fee de Gestión del bloque (`s.feeGestion`, `s.feeVisible`): el total de
   influencers = inversión + fee (`calcInfluencerTotals`). Fee visible → línea "Fee de Gestión" en Excel/PDF; no visible →
   sin línea, incluido en el total y, con detalle, repartido en proporción a la inversión de cada influencer.
 - Al exportar Excel o PDF, `preguntarDetalleInfluencers` pregunta si va la inversión por influencer o solo métricas y
   "TOTAL INVERSIÓN INFLUENCERS" (`EXPORT_INF_DETALLE`). `expandInfExportRows` arma esas filas (sin sumar a los totales);
   la tabla de resultados de la app siempre muestra el detalle y el fee.
-- Cada influencer tiene además "¿Colaborativo con Mega?" (`colab`, sale en la plataforma: "Instagram · Colaborativo con Mega")
+- Cada influencer tiene además "¿Colaborativo con Mega?" (`colab`, sale en la plataforma: "Instagram · Colaborativo con Mega"),
+  solo en plataformas que permiten colaborativo (`INF_COLAB_PLATS`, hoy solo Instagram; en combinadas: "… en Instagram"),
   y "¿Patrocinado?" (`patrocinado` + `impPatro`): las impresiones = alcance + patrocinadas (`infImpTotal`); el alcance no cambia.
 - Si a un formato RRSS se le suben las impresiones sobre la base (`isFmtImpModified`) o un influencer es patrocinado,
   `row.impModified` marca la fila: en la tabla de resultados (`td.patro`) y en el Excel (negrita + amarillo claro `PATRO_BG`)
