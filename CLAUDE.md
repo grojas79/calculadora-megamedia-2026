@@ -23,7 +23,7 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
 
 - `EJECUTIVOS` lista quién puede entrar; `EJEC_PERFILES` da cargo y, con `cats`, limita el catálogo a esas
   categorías (ej. Antonia Miranda, Ejecutiva Influencers: solo `influencers`). Con acceso limitado se ocultan los
-  otros grupos, la búsqueda, "Importar Pauta editorial" y "Crear OT WEB" (`.full-access-only`), y se desactivan
+  otros grupos, la búsqueda y "Crear OT WEB" (`.full-access-only`), y se desactivan
   los formatos de otras categorías (`limpiarFmtsNoPermitidos`).
 - Reporte del equipo con acceso solo a Influencers (`reporteSoloInfluencers`): sus propuestas completas y, de las de otros,
   solo el ítem Influencers (`filtrarReporteInfluencers`). Cada registro del equipo guarda `infInv`, `nInfluencers` e
@@ -107,6 +107,13 @@ pautaPlats:[
   = alcance por pieza, IMPRESIONES sobre alcance × 1,2 × cantidad = patrocinadas, VALOR BRUTO = inversión). "Fee de Gestión" da el fee y "TOTAL … INFLUENCERS" el total
   (si no hay inversión por influencer, queda como monto único). `applyPautaInfluencers` los suma al formato Influencers.
   Así, un Excel exportado con detalle se puede pegar en una pauta con otras plataformas e importarse junto.
+- Plantilla manual de Influencers (`descargarPlantillaInfluencers`, tarjeta en "Descargar plantilla" junto a Mega y Radios):
+  MEDIO "Influencers" | NOMBRE INFLUENCER | USUARIO | PLATAFORMA | FORMATO | COLABORATIVO CON MEGA | CANT. | ALCANCE POR PIEZA |
+  IMPRESIONES PATROCINADAS | INVERSIÓN (CLP), con listas en `_listas` y una fila "Fee de Gestión". `detectPautaHeaderMap`
+  reconoce esos encabezados (`refEsUsuario`, `colab`, `impPatro`, `infReach`, `formatoCol`); sin CANT. el influencer queda
+  con cantidad vacía para que la validación la pida.
+- Con acceso solo a Influencers (Antonia) se puede importar y bajar la plantilla de Influencers; al importar se omiten los
+  demás formatos (`catPermitidaFmtsPauta`).
 
 ### Pareo de formatos
 

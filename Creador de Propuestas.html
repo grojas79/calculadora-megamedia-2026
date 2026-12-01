@@ -521,6 +521,7 @@ html[data-theme="day"] .rep-dates input[type="date"]{color-scheme:light}
 .user-chip-role{display:none;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:99px;background:rgba(0,200,232,.18);color:var(--cy)}
 html[data-admin="1"] .user-chip-role,html[data-cargo="1"] .user-chip-role{display:inline-block}
 html[data-restricted="1"] .full-access-only{display:none!important}
+html:not([data-admin="1"]):not([data-restricted="1"]) .plantilla-btn{display:none!important}
 .user-chip button{background:none;border:none;color:var(--cy);cursor:pointer;font-size:11px;font-weight:700;padding:0}
 html:not([data-admin="1"]) .admin-only{display:none!important}
 .login-admin{margin-left:auto;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--cy)}
@@ -822,9 +823,9 @@ html[data-theme="day"] .login-card img{filter:none}
       <button class="btn btn-sec btn-xl" onclick="nuevaPropuesta()">Nueva propuesta</button>
     </div>
     <div class="btn-row">
-      <button class="btn btn-sec btn-full full-access-only" onclick="document.getElementById('pautaFileInput').click()">Importar Pauta editorial</button>
+      <button class="btn btn-sec btn-full" onclick="document.getElementById('pautaFileInput').click()">Importar Pauta editorial</button>
       <input type="file" id="pautaFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="importarPautaEditorial(this)"/>
-      <button id="btnPlantillaEditorial" class="btn btn-sec btn-full admin-only" onclick="abrirPlantillaEditorialModal()">Descargar plantilla editorial</button>
+      <button id="btnPlantillaEditorial" class="btn btn-sec btn-full plantilla-btn" onclick="abrirPlantillaEditorialModal()">Descargar plantilla editorial</button>
     </div>
     <div class="btn-row">
       <button class="btn btn-excel" onclick="exportarExcel()">Excel</button>
@@ -3006,6 +3007,8 @@ function applyEjecutivoUI(nombre){
   else document.documentElement.removeAttribute('data-cargo');
   if(ejecCatsPermitidas()) document.documentElement.setAttribute('data-restricted','1');
   else document.documentElement.removeAttribute('data-restricted');
+  const btnPl=document.getElementById('btnPlantillaEditorial');
+  if(btnPl) btnPl.textContent=ejecCatsPermitidas()?'Descargar plantilla':'Descargar plantilla editorial';
 }
 function loginEjecutivo(nombre){
   if(!EJECUTIVOS.includes(nombre)) return;
@@ -7779,10 +7782,16 @@ function detectPautaHeaderMap(cells){
     const n=normPauta(c);
     if(!n||n.length>40) return;
     if(n==='origen'||n==='medio') map.origen=i;
+    // Plantilla de Influencers: NOMBRE INFLUENCER = tipo, USUARIO = referencia, COLABORATIVO, ALCANCE POR PIEZA, PATROCINADAS
+    else if(/^nombre\b/.test(n)||n==='influencer'||n==='influencers'){ if(map.tipo==null) map.tipo=i; }
+    else if(/^usuario/.test(n)){ map.ref=i; map.refEsUsuario=true; }
+    else if(/colaborativ/.test(n)) map.colab=i;
+    else if(/patrocinad/.test(n)) map.impPatro=i;
+    else if(n.includes('alcance')&&n.includes('pieza')) map.infReach=i;
     // Plan de medios de Radios: RADIO = origen (celda combinada para todas las filas) y FORMATO = tipo de contenido
     else if(n==='radio'||n==='radios'||n==='emisora'){ map.origen=i; map.origenCarry=true; }
     else if(/formato[\s_]*id|^id formato/.test(n)) map.fmtId=i;
-    else if(n==='formato'||n==='formatos'){ if(formatoCol==null) formatoCol=i; }
+    else if(n==='formato'||n==='formatos'){ if(formatoCol==null){ formatoCol=i; map.formatoCol=i; } }
     else if(/\bcpm\b/.test(n)&&!n.includes('tipo')) map.cpm=i;
     // "VALOR UNITARIO" es el precio por pieza, no la inversión de la fila
     else if(/unitari/.test(n)&&/valor|precio|tarifa/.test(n)) map.precioUnit=i;
@@ -7964,7 +7973,9 @@ function isPautaInfluencerRow(cells,map){
   if(!map||map.origen==null) return false;
   if(!/^influencers?$/.test(normPauta(pautaCellAt(cells,map.origen)))) return false;
   const tipo=pautaCellAt(cells,map.tipo);
-  return !!tipo&&!/^influencers?$/.test(normPauta(tipo));
+  if(tipo) return !/^influencers?$/.test(normPauta(tipo));
+  // Plantilla: fila con solo el usuario
+  return !!(map.refEsUsuario&&pautaCellAt(cells,map.ref));
 }
 function addPautaInfluencerRow(result,cells,map){
   const num=k=>map[k]!=null?parsePautaNum(pautaCellAt(cells,map[k])):0;
@@ -7975,20 +7986,24 @@ function addPautaInfluencerRow(result,cells,map){
   if(/^total/.test(n)){ result.infTotal=num('invBruta')||num('invNeta')||valor; return; }
   const parts=pautaCellAt(cells,map.platDetail!=null?map.platDetail:map.plat).split('·').map(x=>x.trim()).filter(Boolean);
   const plat=INF_PLATAFORMAS.find(x=>normPauta(x)===normPauta(parts[0]||''))||parts[0]||'Instagram';
-  const formato=INF_FORMATOS.find(fm=>parts.some(x=>normPauta(x)===normPauta(fm)))||'';
-  const colab=parts.some(x=>/^colaborativo/.test(normPauta(x)));
-  const imp=num('alc');
-  const qty=parsePautaQty(pautaCellAt(cells,map.cant)||'1');
+  const fmtCol=map.formatoCol!=null&&map.formatoCol!==map.tipo?normPauta(pautaCellAt(cells,map.formatoCol)):'';
+  const formato=INF_FORMATOS.find(fm=>normPauta(fm)===fmtCol||parts.some(x=>normPauta(x)===normPauta(fm)))||'';
+  const colab=parts.some(x=>/^colaborativo/.test(normPauta(x)))
+    ||(map.colab!=null&&/^(si|s|yes|x)$/.test(normPauta(pautaCellAt(cells,map.colab))));
+  const cantRaw=pautaCellAt(cells,map.cant);
+  const qty=cantRaw?parsePautaQty(cantRaw):(map.refEsUsuario?0:1); // plantilla: sin CANT. queda vacía (es obligatoria)
+  let imp=num('alc');
+  if(map.impPatro!=null) imp=Math.round((num('infReach')||0)*RRSS_FREQ*Math.max(1,qty))+num('impPatro');
   // Alcance por pieza: columna oculta REACH PIEZA del Excel de la calculadora; si no está, impresiones ÷ (1,2 × cantidad)
   let reach=map.infReach!=null?num('infReach'):0;
   if(!(reach>0)){
-    const r=Math.round(imp/(RRSS_FREQ*qty)), c=Math.round(r/100)*100;
+    const r=Math.round(imp/(RRSS_FREQ*Math.max(1,qty))), c=Math.round(r/100)*100;
     reach=Math.abs(r-c)<=2?c:r;
   }
-  const impOrg=Math.round(reach*RRSS_FREQ*qty);
+  const impOrg=Math.round(reach*RRSS_FREQ*Math.max(1,qty));
   const impPatro=imp-impOrg>1?imp-impOrg:0;
   const ref=pautaCellAt(cells,map.ref);
-  const refUser=/^@|^https?:\/\//i.test(ref)?ref:'';
+  const refUser=/^@|^https?:\/\//i.test(ref)?ref:(map.refEsUsuario&&ref?'@'+ref.replace(/\s+/g,''):'');
   const esUser=/^@/.test(tipo);
   result.influencers.push({
     name:esUser?'':tipo,
@@ -9168,6 +9183,18 @@ function buildPautaPreviewHtml(parsed,matches){
   if(origines.length){
     html+='<p style="font-size:12px;color:var(--tx2);margin-top:4px">Medios: '+origines.map(escHtml).join(', ')+'.</p>';
   }
+  if(!parsed.entries.length){
+    // Pauta solo de influencers (plantilla de Influencers): sin texto de pareo de formatos
+    const n=(parsed.influencers||[]).length;
+    return '<p>Se detectaron <strong>'+n+'</strong> influencer'+(n===1?'':'s')
+      +(n?': '+parsed.influencers.map(x=>escHtml(x.name||x.user||'sin nombre')).join(', '):'')+'.</p>'
+      +(parsed.infFee>0?'<p style="font-size:12px;margin-top:4px">Fee de Gestión: $'+f0(parsed.infFee)+'</p>':'')
+      +(parsed.omitidos?'<p style="font-size:12px;color:var(--tx2);margin-top:4px">Se omiten '+parsed.omitidos+' formato'+(parsed.omitidos===1?'':'s')+' que no son de Influencers.</p>':'')
+      +'<p style="font-size:12px;color:var(--tx2);margin-top:6px">Se agregan al formato Influencers'+(allFmts().some(f=>STATE[f.id]&&STATE[f.id].active)?', sumándose a lo que ya tiene la propuesta':'')+'.</p>';
+  }
+  if(parsed.omitidos){
+    html+='<p style="font-size:12px;color:var(--tx2);margin-top:4px">Se omiten '+parsed.omitidos+' formato'+(parsed.omitidos===1?'':'s')+' que no son de Influencers.</p>';
+  }
   const nInf=(parsed.influencers||[]).length;
   if(nInf||parsed.infTotal>0){
     html+='<p style="font-size:12px;margin-top:6px">⭐ <strong>'+nInf+'</strong> influencer'+(nInf===1?'':'s')
@@ -9581,6 +9608,11 @@ function confirmarImportPauta(){
     +(nuevos?' ('+nuevos+' personalizados)':'')
     +(cambiados?' · '+cambiados+' cambiados manualmente':''));
 }
+// Con acceso limitado a Influencers, la pauta solo carga influencers (los demás formatos se omiten)
+function catPermitidaFmtsPauta(){
+  const c=ejecCatsPermitidas();
+  return !c||c.some(id=>id!=='influencers');
+}
 async function importarPautaEditorial(input){
   const file=input.files&&input.files[0];
   input.value='';
@@ -9602,6 +9634,10 @@ async function importarPautaEditorial(input){
     } else {
       showToast('Formato no soportado. Usa .xlsx o .csv');
       return;
+    }
+    if(ejecCatsPermitidas()&&!catPermitidaFmtsPauta()){
+      parsed.omitidos=parsed.entries.length;
+      parsed.entries=[];
     }
     if(!parsed.entries.length&&!(parsed.influencers||[]).length&&!(parsed.infTotal>0)){
       showToast('No se encontraron formatos en el archivo');
@@ -9644,8 +9680,20 @@ async function importarPautaEditorial(input){
   }
 }
 
+function puedePlantillaInfluencers(){return isAdminEjec()||catPermitida('influencers');}
 function abrirPlantillaEditorialModal(){
-  if(!requireAdmin()) return;
+  if(!requireLogin()) return;
+  if(!isAdminEjec()){
+    if(!puedePlantillaInfluencers()){ showToast('Solo el administrador puede hacer esto'); return; }
+    PAUTA_MODAL_MODE='template';
+    PAUTA_PENDING_IMPORT=null;
+    document.getElementById('pautaModalTitle').textContent='Descargar plantilla';
+    document.getElementById('pautaModalBody').innerHTML=plantillaInfluencersCardHtml();
+    const cb=document.getElementById('pautaModalConfirm');
+    if(cb) cb.style.display='none';
+    document.getElementById('pautaOverlay').classList.add('show');
+    return;
+  }
   PAUTA_MODAL_MODE='template';
   PAUTA_PENDING_IMPORT=null;
   document.getElementById('pautaModalTitle').textContent='Descargar plantilla editorial';
@@ -9663,10 +9711,109 @@ function abrirPlantillaEditorialModal(){
       '<div class="pauta-pick-opt-name">Digital Radios</div>'+
       '<div class="pauta-pick-opt-sub">Todos los formatos de RRSS Radios (Carolina, Infinita, Romántica y Disney).</div>'+
     '</div>'+
-    '<p style="margin-top:10px;color:var(--tx2);font-size:12px">Incluye al final DISPLAY Y PAID MEDIA de Live Shopping (banners web + paid media por timing). Importables con CANT. Influencers siguen fuera. Mega y Radios se importan por separado y se acumulan.</p>';
+    plantillaInfluencersCardHtml()+
+    '<p style="margin-top:10px;color:var(--tx2);font-size:12px">Incluye al final DISPLAY Y PAID MEDIA de Live Shopping (banners web + paid media por timing). Importables con CANT. Influencers tiene su propia plantilla. Mega y Radios se importan por separado y se acumulan.</p>';
   const confirmBtn=document.getElementById('pautaModalConfirm');
   if(confirmBtn) confirmBtn.style.display='none';
   document.getElementById('pautaOverlay').classList.add('show');
+}
+function plantillaInfluencersCardHtml(){
+  return '<div class="pauta-pick-card" role="button" tabindex="0" style="cursor:pointer" onclick="descargarPlantillaInfluencers()">'
+    +'<div class="pauta-pick-opt-name">Influencers</div>'
+    +'<div class="pauta-pick-opt-sub">Una fila por plataforma con lista de formatos (Reel, Story, Post, Live). Se llenan a mano nombre, usuario, cantidad, alcance por pieza e inversión; se importa con "Importar Pauta editorial".</div>'
+    +'</div>';
+}
+// Plantilla manual de Influencers, importable: MEDIO "Influencers" en cada fila (así la reconoce isPautaInfluencerRow)
+async function descargarPlantillaInfluencers(){
+  if(!requireLogin()) return;
+  if(!puedePlantillaInfluencers()){ showToast('Sin acceso a Influencers'); return; }
+  if(!(await ensureExcelJS())) return;
+  try{
+    const wb=new ExcelJS.Workbook();
+    wb.creator='Megamedia · Creador de Propuestas';
+    const ws=wb.addWorksheet('Pauta influencers',{
+      views:[{state:'frozen',ySplit:8,xSplit:2}],
+      pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,paperSize:9}
+    });
+    const lists=wb.addWorksheet('_listas',{state:'hidden'});
+    INF_PLATAFORMAS.forEach((v,i)=>{lists.getCell(i+1,1).value=v;});
+    INF_FORMATOS.forEach((v,i)=>{lists.getCell(i+1,2).value=v;});
+    ['Sí','No'].forEach((v,i)=>{lists.getCell(i+1,3).value=v;});
+    const hdrs=['MEDIO','NOMBRE INFLUENCER','USUARIO','PLATAFORMA','FORMATO','COLABORATIVO CON MEGA','CANT.','ALCANCE POR PIEZA','IMPRESIONES PATROCINADAS','INVERSIÓN (CLP)'];
+    const NC=hdrs.length;
+    [14,28,22,26,14,16,9,18,18,18].forEach((w,i)=>{ws.getColumn(i+1).width=w;});
+    const fill=(r,c,v,opts)=>{
+      opts=opts||{};
+      const cell=ws.getRow(r).getCell(c);
+      cell.value=v==null?'':v;
+      cell.font={name:'Calibri',size:opts.sz||10,bold:!!opts.bold,color:{argb:opts.fg||'FF1A1A1A'},italic:!!opts.italic};
+      if(opts.bg) cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:opts.bg}};
+      cell.alignment={horizontal:opts.ha||'left',vertical:'middle',wrapText:opts.wrap!==false};
+      cell.border={top:{style:'thin',color:{argb:'FFD0D7E2'}},bottom:{style:'thin',color:{argb:'FFD0D7E2'}},left:{style:'thin',color:{argb:'FFD0D7E2'}},right:{style:'thin',color:{argb:'FFD0D7E2'}}};
+      if(opts.nfmt) cell.numFmt=opts.nfmt;
+    };
+    ws.mergeCells(1,1,1,NC);
+    fill(1,1,'PAUTA INFLUENCERS MEGAMEDIA',{bg:'FF003087',fg:'FFFFFFFF',bold:true,sz:14,ha:'center',wrap:false});
+    ws.getRow(1).height=24;
+    ws.mergeCells(2,1,2,NC);
+    fill(2,1,'Cómo usarla: 1) Completen CLIENTE y CAMPAÑA. 2) Una fila por influencer y plataforma: NOMBRE, USUARIO (@), PLATAFORMA y FORMATO de la lista. '
+      +'3) CANT. es obligatoria. 4) ALCANCE POR PIEZA: alcance de cada pieza (impresiones = alcance × 1,2 × cantidad). '
+      +'5) IMPRESIONES PATROCINADAS solo si se negocia patrocinio. 6) INVERSIÓN total del influencer. 7) Fee de Gestión en su fila. '
+      +'No borren la columna MEDIO ("Influencers"). Para más filas, copien una fila completa. Luego: Importar Pauta editorial.',
+      {bg:'FFE8F4FC',fg:'FF1A3A6B',sz:9});
+    ws.getRow(2).height=58;
+    fill(4,1,'CLIENTE',{bg:'FF1A3A6B',fg:'FFFFFFFF',bold:true,ha:'center',wrap:false});
+    fill(4,2,'CAMPAÑA',{bg:'FF1A3A6B',fg:'FFFFFFFF',bold:true,ha:'center',wrap:false});
+    fill(5,1,'',{bg:'FFFFFFFF'});
+    fill(5,2,'',{bg:'FFFFFFFF'});
+    hdrs.forEach((h,i)=>fill(8,i+1,h,{bg:'FF003087',fg:'FFFFFFFF',bold:true,ha:'center',sz:8}));
+    ws.getRow(8).height=32;
+    let r=9;
+    const first=r;
+    const platsIniciales=['Instagram','TikTok','YouTube'];
+    const N_FILAS=30;
+    for(let i=0;i<N_FILAS;i++){
+      const bg=i%2?'FFF7FAFC':'FFFFFFFF';
+      fill(r,1,'Influencers',{bg,fg:'FF94A3B8',sz:9});
+      fill(r,2,'',{bg,bold:true});
+      fill(r,3,'',{bg,fg:'FF3B82C4'});
+      fill(r,4,platsIniciales[i]||'',{bg});
+      fill(r,5,'',{bg,ha:'center'});
+      fill(r,6,'',{bg,ha:'center'});
+      fill(r,7,'',{bg,ha:'center'});
+      fill(r,8,'',{bg,ha:'right',nfmt:'#,##0'});
+      fill(r,9,'',{bg,ha:'right',nfmt:'#,##0'});
+      fill(r,10,'',{bg,ha:'right',nfmt:'"$"#,##0'});
+      ws.getRow(r).height=20;
+      r++;
+    }
+    const last=r-1;
+    fill(r,1,'Influencers',{bg:'FFE8F4FC',fg:'FF94A3B8',sz:9});
+    fill(r,2,'Fee de Gestión',{bg:'FFE8F4FC',bold:true});
+    for(let c=3;c<=9;c++) fill(r,c,'',{bg:'FFE8F4FC'});
+    fill(r,10,'',{bg:'FFE8F4FC',ha:'right',nfmt:'"$"#,##0'});
+    const dv=(col,ref,title,msg)=>ws.dataValidations.add(col+first+':'+col+last,{
+      type:'list',allowBlank:true,formulae:[ref],showErrorMessage:true,errorTitle:title,error:msg
+    });
+    dv('D','_listas!$A$1:$A$'+INF_PLATAFORMAS.length,'Plataforma','Elige una plataforma de la lista');
+    dv('E','_listas!$B$1:$B$'+INF_FORMATOS.length,'Formato','Elige Reel, Story, Post o Live');
+    dv('F','_listas!$C$1:$C$2','Colaborativo','Elige Sí o No (solo aplica en Instagram)');
+    ws.dataValidations.add('G'+first+':G'+last,{type:'whole',operator:'greaterThan',allowBlank:true,formulae:[0],
+      showErrorMessage:true,errorTitle:'Cantidad',error:'La cantidad debe ser un número entero mayor que 0'});
+    excelCenterVertical(wb);
+    const buf=await wb.xlsx.writeBuffer();
+    const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='Plantilla_Pauta_Influencers.xlsx';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    cerrarPautaModal();
+    showToast('✓ Plantilla Influencers descargada');
+  }catch(e){
+    console.error(e);
+    showToast('Error al generar plantilla: '+(e.message||'').slice(0,40));
+  }
 }
 async function descargarPlantillaEditorial(family){
   if(!requireAdmin()) return;
