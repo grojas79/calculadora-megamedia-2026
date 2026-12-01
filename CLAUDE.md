@@ -50,13 +50,16 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
 - Cada influencer tiene además "¿Colaborativo con Mega?" (`colab`, sale en la plataforma: "Instagram · Colaborativo con Mega"),
   solo en plataformas que permiten colaborativo (`INF_COLAB_PLATS`, hoy solo Instagram; en combinadas: "… en Instagram"),
   y "¿Patrocinado?" (`patrocinado` + `impPatro`).
-- Impresiones del influencer = alcance por pieza × 1,2 × cantidad + patrocinadas (`infImpOrg`, `infImpTotal`).
-- Alcance de Influencers = mismo Sainsbury en dos niveles que RRSS (`infAlcParts`): una pieza por unidad con el alcance por
-  pieza, más una pieza con las patrocinadas ÷ 1,2; nivel 1 por cuenta (usuario/nombre + plataforma, `infCuentaKey`, universo
-  digital al no haber seguidores: descuenta la audiencia duplicada) y nivel 2 entre cuentas y con la campaña (`rowAlcParts`).
-  Ej.: 2 Stories de 40.000 → 96.000 impresiones y 79.892 de alcance.
-- El Excel lleva una columna oculta P "REACH PIEZA" con el alcance por pieza de cada influencer, para reimportar sin perder
-  el dato; sin ella, al importar alcance por pieza = impresiones ÷ (1,2 × cantidad) y sin patrocinio.
+- Impresiones del influencer = alcance por pieza × cantidad (la suma de los alcances de sus piezas) + patrocinadas
+  (`infImpOrg`, `infImpTotal`).
+- Seguidores de la cuenta (`seguidores`) es obligatorio (`validarObligatorios`, campo `infseg_<fmt>_<idx>`): es el universo
+  del Sainsbury dentro de la cuenta.
+- Alcance de Influencers (`infAlcCuenta`, `infAlcParts`): nivel 1 por cuenta (usuario/nombre + plataforma, `infCuentaKey`):
+  una pieza por unidad con el alcance por pieza, cruzadas con `calcAlcCuenta` usando los seguidores como universo (descuenta
+  la audiencia duplicada); lo patrocinado (impresiones ÷ 1,2) se cruza con el universo digital. Nivel 2 entre cuentas y con
+  la campaña (`rowAlcParts`). Ej.: 10.000 × 2 piezas con 50.000 seguidores → 20.000 impresiones y 18.000 de alcance.
+- El Excel lleva columnas ocultas P "REACH PIEZA" y Q "SEGUIDORES" para reimportar sin perder datos; sin REACH PIEZA,
+  al importar alcance por pieza = impresiones ÷ cantidad y sin patrocinio. La plantilla de Influencers trae SEGUIDORES visible.
 - Si a un formato RRSS se le suben las impresiones sobre la base (`isFmtImpModified`) o un influencer es patrocinado,
   `row.impModified` marca la fila: en la tabla de resultados (`td.patro`) y en el Excel (negrita + amarillo claro `PATRO_BG`)
   alcance/impresiones quedan destacados, sin texto explicativo (es interno, no para el cliente).

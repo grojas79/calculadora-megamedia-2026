@@ -2216,6 +2216,12 @@ function isReactRow(r){
 // Si falta alguno avisa, lleva al primer campo pendiente, lo marca y lo deja listo para escribir.
 function validarObligatorios(rows){
   // Cantidad de cada influencer: obligatoria
+  const sinSeg=rows.filter(r=>r.infDetailRow&&!(r.infSeguidores>0));
+  if(sinSeg.length){
+    showToast('Faltan los seguidores de: '+sinSeg.map(r=>r.infName).join(', '));
+    irACampoObligatorio(sinSeg[0].f.id,'infseg_'+sinSeg[0].f.id+'_'+sinSeg[0].infIdx);
+    return false;
+  }
   const sinQty=rows.filter(r=>r.infDetailRow&&!(r.infQty>0));
   if(sinQty.length){
     showToast('Falta la cantidad de: '+sinQty.map(r=>r.infName).join(', '));
@@ -3656,9 +3662,10 @@ function setInfFeeVisible(id,val){
 }
 // Impresiones de un influencer: su alcance más las impresiones patrocinadas negociadas (si es patrocinado)
 function infImpPatro(x){return x&&x.patrocinado?(+x.impPatro||0):0;}
-// El alcance manual es por pieza: impresiones orgánicas = alcance × 1,2 × cantidad (como RRSS), más las patrocinadas
+// El alcance manual es por pieza: impresiones orgánicas = alcance por pieza × cantidad (suma de los alcances), más las patrocinadas
 function infQty(x){return Math.max(1,Math.round(+(x&&x.qty)||1));}
-function infImpOrg(x){return Math.round((+x.reach||0)*RRSS_FREQ*infQty(x));}
+function infImpOrg(x){return Math.round((+x.reach||0)*infQty(x));}
+function infSeguidores(x){return Math.max(0,Math.round(+(x&&x.seguidores)||0));}
 function infImpTotal(x){return infImpOrg(x)+infImpPatro(x);}
 // Alcance de Influencers con el mismo Sainsbury en dos niveles que RRSS:
 // cada influencer aporta su alcance (manual) y, si es patrocinado, el de sus impresiones patrocinadas (÷ 1,2).
@@ -3676,8 +3683,31 @@ function infPiezaParts(x){
   if(p>0) out.push({key,alc:p});
   return out;
 }
-function infPiezaAlc(x){return calcAlcSainsburyFromParts(infPiezaParts(x));}
-function infAlcParts(s){return (s&&s.influencers||[]).flatMap(infPiezaParts);}
+// Alcance de una cuenta (mismo usuario y plataforma): Sainsbury de sus piezas con los seguidores como universo
+// (calcAlcCuenta: lo que supere a los seguidores se cruza con el universo digital) y lo patrocinado con el universo digital.
+function infAlcCuenta(list){
+  const seg=Math.max(0,...list.map(infSeguidores));
+  const org=[], paid=[];
+  list.forEach(x=>{
+    const r=Math.round(+x.reach||0);
+    if(r>0) for(let q=0;q<infQty(x);q++) org.push(r);
+    const p=Math.round(infImpPatro(x)/RRSS_FREQ);
+    if(p>0) paid.push(p);
+  });
+  const alcOrg=org.length?calcAlcCuenta(org,seg||null):0;
+  return calcAlcSainsburyFromValues([alcOrg,...paid]);
+}
+function infPiezaAlc(x){return infAlcCuenta([x]);}
+// Una parte por cuenta (ya cruzada dentro de la cuenta); entre cuentas y con la campaña cruza calcAlcSainsburyFromParts
+function infAlcParts(s){
+  const by=new Map();
+  (s&&s.influencers||[]).forEach(x=>{
+    const k=infCuentaKey(x);
+    if(!by.has(k)) by.set(k,[]);
+    by.get(k).push(x);
+  });
+  return [...by].map(([k,list])=>({key:k,alc:infAlcCuenta(list)})).filter(p=>p.alc>0);
+}
 function calcInfluencerTotals(s){
   const sumReach=s.influencers.reduce((a,x)=>a+(+x.reach||0),0);
   const alc=calcAlcSainsburyFromParts(infAlcParts(s));
@@ -3800,9 +3830,12 @@ function renderInfluencerGrid(f, s){
           +' value="'+((+inf.qty||0)>0?(+inf.qty):'')+'"'
           +' oninput="this.value=this.value.replace(/\\D/g,\'\');updInfluencerField(\''+id+'\','+idx+',\'qty\',+this.value||0)"/></div>'
         +'</div>'
-        +'<div class="full"><label>Alcance por pieza (manual)</label>'
+        +'<div><label>Alcance por pieza (manual)</label>'
           +'<input type="text" data-m="1" value="'+fmtMiles(+inf.reach||0)+'"'
           +' oninput="updInfluencerField(\''+id+'\','+idx+',\'reach\',parseMiles(this.value))"/></div>'
+        +'<div><label for="infseg_'+id+'_'+idx+'">Seguidores de la cuenta <span style="color:#ff5a5a">*</span></label>'
+          +'<input type="text" data-m="1" id="infseg_'+id+'_'+idx+'" aria-required="true" placeholder="Ej: 250.000" value="'+fmtMiles(infSeguidores(inf))+'"'
+          +' oninput="updInfluencerField(\''+id+'\','+idx+',\'seguidores\',parseMiles(this.value))"/></div>'
         +(infPlatsColab(inf.plat).length
           ? '<div class="full">'+infYesNo(id,idx,'colab',inf.colab,'¿Colaborativo con Mega?'+(String(inf.plat).includes('+')?' (en '+infPlatsColab(inf.plat).join(' y ')+')':''))+'</div>'
           : '')
@@ -3811,7 +3844,7 @@ function renderInfluencerGrid(f, s){
             ? '<label style="margin-top:6px">Impresiones patrocinadas adicionales</label>'
               +'<input type="text" data-m="1" value="'+fmtMiles(+inf.impPatro||0)+'" placeholder="Ej: 50.000"'
               +' oninput="updInfluencerField(\''+id+'\','+idx+',\'impPatro\',parseMiles(this.value))"/>'
-              +'<div class="inf-patro-tot" style="font-size:10px;color:var(--tx3);margin-top:4px">Total impresiones: <strong>'+f0(infImpTotal(inf))+'</strong> (alcance × 1,2 × cantidad + patrocinadas)</div>'
+              +'<div class="inf-patro-tot" style="font-size:10px;color:var(--tx3);margin-top:4px">Total impresiones: <strong>'+f0(infImpTotal(inf))+'</strong> (alcance × cantidad + patrocinadas)</div>'
             : '')
         +'</div>'
         +(!s.paqueteMode
@@ -4705,6 +4738,7 @@ function getRows(){
           infIdx,infName:nm,infPlat:infDisplayPlat(inf),
           infUser:infNameOnly(inf)?infUserLabel(inf):'',infUrl:infProfileUrl(inf),
           infQty:Math.max(0,Math.round(+inf.qty||0)),
+          infSeguidores:infSeguidores(inf),
           infReach:reach,infAlc:infPiezaAlc(inf),infImp:infImpTotal(inf),infDetailRow:true,
           impModified:infImpPatro(inf)>0
         });
@@ -6292,7 +6326,9 @@ async function exportarExcel(){
       });
       // Columna oculta (P): alcance por pieza de cada influencer, para reimportar la pauta sin perder el dato
       r.getCell(NCOLS+1).value='REACH PIEZA';
-      ws.getColumn(NCOLS+1).hidden=true;}
+      r.getCell(NCOLS+2).value='SEGUIDORES';
+      ws.getColumn(NCOLS+1).hidden=true;
+      ws.getColumn(NCOLS+2).hidden=true;}
 
     let dataRowN=8;
     const stripes=[C.white,C.grayLight];
@@ -6383,6 +6419,7 @@ async function exportarExcel(){
           sc(r,8,row.infAlc>0?row.infAlc:'',{bg:bgS,fg:C.black,sz:9,ha:'right',nfmt:'#,##0'});
           sc(r,9,row.infImp>0?row.infImp:'',{bg:row.impModified?PATRO_BG:bg,fg:C.black,sz:9,ha:'right',nfmt:'#,##0',bold:!!row.impModified});
           r.getCell(NCOLS+1).value=row.infReach||0;
+          r.getCell(NCOLS+2).value=row.infSeguidores||0;
           const hasInv=row.infInv!=null;
           sc(r,10,hasInv?row.infInv:'',{bg,fg:C.black,sz:9,ha:'right',nfmt:'"$"#,##0'});
           sc(r,11,hasInv?row.infInv:'',{bg,fg:'FF5A5A5A',sz:9,ha:'right',nfmt:'"$"#,##0'});
@@ -7818,6 +7855,7 @@ function detectPautaHeaderMap(cells){
     // Impresiones por plataforma priman sobre "IMPACTOS TOTALES" (celda mergeada solo en la 1ª fila)
     else if(n.includes('impresion')){ if(map.alc==null) map.alc=i; }
     else if(n==='reach pieza'){ map.infReach=i; }
+    else if(/^(seguidores|followers)/.test(n)){ map.seguidores=i; }
     else if(n.includes('impacto')||n.includes('alcance')){
       if(alcTotal==null) alcTotal=i;
       // ALCANCE NETO (salida de la calculadora): alcance de cada influencer al importar
@@ -7993,14 +8031,11 @@ function addPautaInfluencerRow(result,cells,map){
   const cantRaw=pautaCellAt(cells,map.cant);
   const qty=cantRaw?parsePautaQty(cantRaw):(map.refEsUsuario?0:1); // plantilla: sin CANT. queda vacía (es obligatoria)
   let imp=num('alc');
-  if(map.impPatro!=null) imp=Math.round((num('infReach')||0)*RRSS_FREQ*Math.max(1,qty))+num('impPatro');
-  // Alcance por pieza: columna oculta REACH PIEZA del Excel de la calculadora; si no está, impresiones ÷ (1,2 × cantidad)
+  if(map.impPatro!=null) imp=Math.round((num('infReach')||0)*Math.max(1,qty))+num('impPatro');
+  // Alcance por pieza: columna REACH PIEZA / ALCANCE POR PIEZA; si no está, impresiones ÷ cantidad
   let reach=map.infReach!=null?num('infReach'):0;
-  if(!(reach>0)){
-    const r=Math.round(imp/(RRSS_FREQ*Math.max(1,qty))), c=Math.round(r/100)*100;
-    reach=Math.abs(r-c)<=2?c:r;
-  }
-  const impOrg=Math.round(reach*RRSS_FREQ*Math.max(1,qty));
+  if(!(reach>0)) reach=Math.round(imp/Math.max(1,qty));
+  const impOrg=Math.round(reach*Math.max(1,qty));
   const impPatro=imp-impOrg>1?imp-impOrg:0;
   const ref=pautaCellAt(cells,map.ref);
   const refUser=/^@|^https?:\/\//i.test(ref)?ref:(map.refEsUsuario&&ref?'@'+ref.replace(/\s+/g,''):'');
@@ -8011,6 +8046,7 @@ function addPautaInfluencerRow(result,cells,map){
     plat,formato,colab,
     qty,
     reach,precio:valor,
+    seguidores:map.seguidores!=null?Math.round(num('seguidores')):0,
     patrocinado:impPatro>0,impPatro
   });
 }
@@ -8177,7 +8213,7 @@ function pautaSheetRows(ws){
   const rows=[];
   ws.eachRow(row=>{
     const cells=[];
-    for(let i=1;i<=16;i++){
+    for(let i=1;i<=20;i++){
       const cell=row.getCell(i);
       // En celdas mergeadas ExcelJS repite el valor en todas; solo conservar la maestra
       if(cell.isMerged&&cell.master&&cell.master.address!==cell.address){
@@ -9739,9 +9775,9 @@ async function descargarPlantillaInfluencers(){
     INF_PLATAFORMAS.forEach((v,i)=>{lists.getCell(i+1,1).value=v;});
     INF_FORMATOS.forEach((v,i)=>{lists.getCell(i+1,2).value=v;});
     ['Sí','No'].forEach((v,i)=>{lists.getCell(i+1,3).value=v;});
-    const hdrs=['MEDIO','NOMBRE INFLUENCER','USUARIO','PLATAFORMA','FORMATO','COLABORATIVO CON MEGA','CANT.','ALCANCE POR PIEZA','IMPRESIONES PATROCINADAS','INVERSIÓN (CLP)'];
+    const hdrs=['MEDIO','NOMBRE INFLUENCER','USUARIO','PLATAFORMA','FORMATO','COLABORATIVO CON MEGA','CANT.','ALCANCE POR PIEZA','IMPRESIONES PATROCINADAS','INVERSIÓN (CLP)','SEGUIDORES'];
     const NC=hdrs.length;
-    [14,28,22,26,14,16,9,18,18,18].forEach((w,i)=>{ws.getColumn(i+1).width=w;});
+    [14,28,22,26,14,16,9,18,18,18,16].forEach((w,i)=>{ws.getColumn(i+1).width=w;});
     const fill=(r,c,v,opts)=>{
       opts=opts||{};
       const cell=ws.getRow(r).getCell(c);
@@ -9757,7 +9793,7 @@ async function descargarPlantillaInfluencers(){
     ws.getRow(1).height=24;
     ws.mergeCells(2,1,2,NC);
     fill(2,1,'Cómo usarla: 1) Completen CLIENTE y CAMPAÑA. 2) Una fila por influencer y plataforma: NOMBRE, USUARIO (@), PLATAFORMA y FORMATO de la lista. '
-      +'3) CANT. es obligatoria. 4) ALCANCE POR PIEZA: alcance de cada pieza (impresiones = alcance × 1,2 × cantidad). '
+      +'3) CANT. y SEGUIDORES de la cuenta son obligatorios. 4) ALCANCE POR PIEZA: alcance de cada pieza (impresiones = alcance × cantidad; el alcance total descuenta la audiencia duplicada según los seguidores). '
       +'5) IMPRESIONES PATROCINADAS solo si se negocia patrocinio. 6) INVERSIÓN total del influencer. 7) Fee de Gestión en su fila. '
       +'No borren la columna MEDIO ("Influencers"). Para más filas, copien una fila completa. Luego: Importar Pauta editorial.',
       {bg:'FFE8F4FC',fg:'FF1A3A6B',sz:9});
@@ -9784,6 +9820,7 @@ async function descargarPlantillaInfluencers(){
       fill(r,8,'',{bg,ha:'right',nfmt:'#,##0'});
       fill(r,9,'',{bg,ha:'right',nfmt:'#,##0'});
       fill(r,10,'',{bg,ha:'right',nfmt:'"$"#,##0'});
+      fill(r,11,'',{bg,ha:'right',nfmt:'#,##0'});
       ws.getRow(r).height=20;
       r++;
     }
@@ -9792,6 +9829,7 @@ async function descargarPlantillaInfluencers(){
     fill(r,2,'Fee de Gestión',{bg:'FFE8F4FC',bold:true});
     for(let c=3;c<=9;c++) fill(r,c,'',{bg:'FFE8F4FC'});
     fill(r,10,'',{bg:'FFE8F4FC',ha:'right',nfmt:'"$"#,##0'});
+    fill(r,11,'',{bg:'FFE8F4FC'});
     const dv=(col,ref,title,msg)=>ws.dataValidations.add(col+first+':'+col+last,{
       type:'list',allowBlank:true,formulae:[ref],showErrorMessage:true,errorTitle:title,error:msg
     });
