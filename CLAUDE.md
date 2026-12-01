@@ -39,7 +39,8 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
 - Cada tarjeta de influencer tiene "Duplicar" (`duplicarInfluencer`): copia todos sus datos justo debajo para cambiar
   formato/plataforma o poner otro influencer.
 - Cantidad por influencer (`qty`, a mano) es obligatoria: `validarObligatorios` no deja exportar sin ella y lleva al campo
-  (`infq_<fmt>_<idx>`). Sale en la columna CANT.; alcance, impresiones e inversión del influencer son totales, no se multiplican.
+  (`infq_<fmt>_<idx>`). Sale en la columna CANT. El alcance manual es por pieza (se multiplica por la cantidad);
+  la inversión del influencer es total.
 - Inversión por influencer (`precio`) y Fee de Gestión del bloque (`s.feeGestion`, `s.feeVisible`): el total de
   influencers = inversión + fee (`calcInfluencerTotals`). Fee visible → línea "Fee de Gestión" en Excel/PDF; no visible →
   sin línea, incluido en el total y, con detalle, repartido en proporción a la inversión de cada influencer.
@@ -48,11 +49,14 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
   la tabla de resultados de la app siempre muestra el detalle y el fee.
 - Cada influencer tiene además "¿Colaborativo con Mega?" (`colab`, sale en la plataforma: "Instagram · Colaborativo con Mega"),
   solo en plataformas que permiten colaborativo (`INF_COLAB_PLATS`, hoy solo Instagram; en combinadas: "… en Instagram"),
-  y "¿Patrocinado?" (`patrocinado` + `impPatro`): las impresiones = alcance + patrocinadas (`infImpTotal`).
-- Alcance de Influencers = mismo Sainsbury en dos niveles que RRSS (`infAlcParts`): cada influencer aporta su alcance manual
-  y sus impresiones patrocinadas ÷ 1,2; nivel 1 por cuenta (usuario/nombre + plataforma, `infCuentaKey`, universo digital al no
-  haber seguidores) y nivel 2 entre cuentas y con la campaña (`rowAlcParts`). En Excel/PDF la fila del influencer muestra su
-  alcance con lo patrocinado (`infPiezaAlc`); al importar se recupera el orgánico con `infReachDesdeAlcImp`.
+  y "¿Patrocinado?" (`patrocinado` + `impPatro`).
+- Impresiones del influencer = alcance por pieza × 1,2 × cantidad + patrocinadas (`infImpOrg`, `infImpTotal`).
+- Alcance de Influencers = mismo Sainsbury en dos niveles que RRSS (`infAlcParts`): una pieza por unidad con el alcance por
+  pieza, más una pieza con las patrocinadas ÷ 1,2; nivel 1 por cuenta (usuario/nombre + plataforma, `infCuentaKey`, universo
+  digital al no haber seguidores: descuenta la audiencia duplicada) y nivel 2 entre cuentas y con la campaña (`rowAlcParts`).
+  Ej.: 2 Stories de 40.000 → 96.000 impresiones y 79.892 de alcance.
+- El Excel lleva una columna oculta P "REACH PIEZA" con el alcance por pieza de cada influencer, para reimportar sin perder
+  el dato; sin ella, al importar alcance por pieza = impresiones ÷ (1,2 × cantidad) y sin patrocinio.
 - Si a un formato RRSS se le suben las impresiones sobre la base (`isFmtImpModified`) o un influencer es patrocinado,
   `row.impModified` marca la fila: en la tabla de resultados (`td.patro`) y en el Excel (negrita + amarillo claro `PATRO_BG`)
   alcance/impresiones quedan destacados, sin texto explicativo (es interno, no para el cliente).
@@ -99,8 +103,8 @@ pautaPlats:[
 
 - Filas con MEDIO/ORIGEN "Influencers" (como salen en el Excel de la calculadora) no se parean con el catálogo:
   `isPautaInfluencerRow`/`addPautaInfluencerRow` las leen como influencers (nombre = TIPO DE CONTENIDO, usuario = REFERENCIA,
-  CANT., PLATAFORMA DETALLE "Instagram · Reel · Colaborativo con Mega" → plataforma/formato/colaborativo, ALCANCE NETO = alcance,
-  IMPRESIONES sobre el alcance = patrocinadas, VALOR BRUTO = inversión). "Fee de Gestión" da el fee y "TOTAL … INFLUENCERS" el total
+  CANT., PLATAFORMA DETALLE "Instagram · Reel · Colaborativo con Mega" → plataforma/formato/colaborativo, REACH PIEZA (oculta)
+  = alcance por pieza, IMPRESIONES sobre alcance × 1,2 × cantidad = patrocinadas, VALOR BRUTO = inversión). "Fee de Gestión" da el fee y "TOTAL … INFLUENCERS" el total
   (si no hay inversión por influencer, queda como monto único). `applyPautaInfluencers` los suma al formato Influencers.
   Así, un Excel exportado con detalle se puede pegar en una pauta con otras plataformas e importarse junto.
 
