@@ -7742,7 +7742,11 @@ function detectPautaHeaderMap(cells){
     }
     // Impresiones por plataforma priman sobre "IMPACTOS TOTALES" (celda mergeada solo en la 1ª fila)
     else if(n.includes('impresion')){ if(map.alc==null) map.alc=i; }
-    else if(n.includes('impacto')||n.includes('alcance')){ if(alcTotal==null) alcTotal=i; }
+    else if(n.includes('impacto')||n.includes('alcance')){
+      if(alcTotal==null) alcTotal=i;
+      // ALCANCE NETO (salida de la calculadora): alcance de cada influencer al importar
+      if(n.includes('alcance')&&map.alcNeto==null) map.alcNeto=i;
+    }
     else if(n.includes('etapa')) map.etapa=i;
     else return;
     hits++;
@@ -7887,8 +7891,64 @@ function consolidatePautaEntries(entries){
   out.forEach(e=>{const sum=e.plats.reduce((a,p)=>a+(+p.alc||0),0); if(sum>0||!(+e.totalAlc>0)) e.totalAlc=sum;});
   return out;
 }
+// Filas de influencers (MEDIO = "Influencers", como sale en el Excel de la calculadora): no se parean con el catálogo,
+// se cargan como influencers del formato Influencers. "Fee de Gestión" y "TOTAL … INFLUENCERS" dan el fee y el total.
+function isPautaInfluencerRow(cells,map){
+  if(!map||map.origen==null) return false;
+  if(!/^influencers?$/.test(normPauta(pautaCellAt(cells,map.origen)))) return false;
+  const tipo=pautaCellAt(cells,map.tipo);
+  return !!tipo&&!/^influencers?$/.test(normPauta(tipo));
+}
+function addPautaInfluencerRow(result,cells,map){
+  const num=k=>map[k]!=null?parsePautaNum(pautaCellAt(cells,map[k])):0;
+  const tipo=pautaCellAt(cells,map.tipo);
+  const n=normPauta(tipo);
+  const valor=num('invBruta')||num('precioUnit')||num('cpm')||num('invNeta');
+  if(/^fee/.test(n)){ result.infFee=(result.infFee||0)+valor; return; }
+  if(/^total/.test(n)){ result.infTotal=num('invBruta')||num('invNeta')||valor; return; }
+  const parts=pautaCellAt(cells,map.platDetail!=null?map.platDetail:map.plat).split('·').map(x=>x.trim()).filter(Boolean);
+  const plat=INF_PLATAFORMAS.find(x=>normPauta(x)===normPauta(parts[0]||''))||parts[0]||'Instagram';
+  const formato=INF_FORMATOS.find(fm=>parts.some(x=>normPauta(x)===normPauta(fm)))||'';
+  const colab=parts.some(x=>/^colaborativo/.test(normPauta(x)));
+  const imp=num('alc');
+  const reach=(map.alcNeto!=null&&map.alcNeto!==map.alc?num('alcNeto'):0)||imp;
+  const ref=pautaCellAt(cells,map.ref);
+  const refUser=/^@|^https?:\/\//i.test(ref)?ref:'';
+  const esUser=/^@/.test(tipo);
+  result.influencers.push({
+    name:esUser?'':tipo,
+    user:refUser||(esUser?tipo:''),
+    plat,formato,colab,
+    qty:parsePautaQty(pautaCellAt(cells,map.cant)||'1'),
+    reach,precio:valor,
+    patrocinado:imp>reach,impPatro:imp>reach?imp-reach:0
+  });
+}
+// Carga los influencers importados en el formato Influencers (se suman a los que ya hay)
+function applyPautaInfluencers(parsed){
+  const list=parsed.influencers||[];
+  if(!list.length&&!(parsed.infTotal>0)) return 0;
+  const f=allFmts().find(x=>x.infType==='influencer');
+  if(!f) return 0;
+  const s=STATE[f.id];
+  const vacio=x=>!String(x.name||'').trim()&&!infUserRaw(x)&&!(+x.reach)&&!(+x.precio);
+  const prev=s.active&&s.influencers?s.influencers.filter(x=>!vacio(x)):[];
+  const nuevos=list.map(x=>({...x}));
+  s.influencers=prev.concat(nuevos);
+  if(!s.influencers.length) s.influencers=[{name:'',user:'',plat:'Instagram',reach:0,precio:0,patrocinado:false,impPatro:0,colab:false}];
+  if(parsed.infFee>0){ s.feeGestion=(prev.length?infFee(s):0)+parsed.infFee; s.feeVisible=true; }
+  // Excel exportado sin inversión por influencer: el total queda como monto único
+  const sumInv=nuevos.reduce((a,x)=>a+(+x.precio||0),0);
+  if(!(sumInv>0)&&parsed.infTotal>0&&!prev.length){
+    s.paqueteMode=true;
+    s.paqueteTotal=Math.max(0,parsed.infTotal-(parsed.infFee||0));
+  }
+  s.active=true;
+  recalcInfluencers(f.id);
+  return nuevos.length;
+}
 function parsePautaRows(rawRows){
-  const result={cliente:'',campania:'',etapas:[],entries:[],origenFamily:null};
+  const result={cliente:'',campania:'',etapas:[],entries:[],origenFamily:null,influencers:[],infFee:0,infTotal:0};
   let currentEtapa=null;
   let pending=null;
   let headerFound=false;
@@ -7918,6 +7978,11 @@ function parsePautaRows(rawRows){
       return;
     }
     if(!headerFound) return;
+    if(isPautaInfluencerRow(cells,colMap)){
+      addPautaInfluencerRow(result,cells,colMap);
+      pending=null;
+      return;
+    }
     if(isPautaSectionRow(cells,colMap)){
       const n=normPauta(c0);
       if(/todo el periodo/.test(n)) currentEtapa='';
@@ -8013,7 +8078,8 @@ async function parsePautaXLSX(buffer){
   let best=null;
   sheets.forEach(ws=>{
     const parsed=parsePautaRows(pautaSheetRows(ws));
-    if(!best||parsed.entries.length>best.entries.length) best=parsed;
+    const nItems=x=>x.entries.length+(x.influencers||[]).length;
+    if(!best||nItems(parsed)>nItems(best)) best=parsed;
   });
   return best||parsePautaRows([]);
 }
@@ -9027,6 +9093,13 @@ function buildPautaPreviewHtml(parsed,matches){
   if(origines.length){
     html+='<p style="font-size:12px;color:var(--tx2);margin-top:4px">Medios: '+origines.map(escHtml).join(', ')+'.</p>';
   }
+  const nInf=(parsed.influencers||[]).length;
+  if(nInf||parsed.infTotal>0){
+    html+='<p style="font-size:12px;margin-top:6px">⭐ <strong>'+nInf+'</strong> influencer'+(nInf===1?'':'s')
+      +(nInf?' ('+parsed.influencers.map(x=>escHtml(x.name||x.user||'sin nombre')).join(', ')+')':'')
+      +(parsed.infFee>0?' · Fee de Gestión $'+f0(parsed.infFee):'')
+      +': se agregan al formato Influencers.</p>';
+  }
   if(parsed.etapas.length){
     html+='<p style="font-size:12px;color:var(--tx2);margin-top:4px">Etapas: '+parsed.etapas.map(escHtml).join(' · ')+'.</p>';
   }
@@ -9408,6 +9481,7 @@ function confirmarImportPauta(){
     const r=applyPautaEntry(m.entry,matchInfo,getPautaCustomName(idx,m.entry));
     if(r&&r.fmt) importedIds.add(r.fmt.id);
   });
+  const nInfImport=applyPautaInfluencers(parsed);
   buildLsPackEntriesForConfirm(parsed,allMatches).forEach(entry=>{
     if(allMatches.some(m=>String(m.entry.fmtId||'').trim()===String(entry.fmtId||'').trim())) return;
     const mi=matchFormatoEntry(entry);
@@ -9428,6 +9502,7 @@ function confirmarImportPauta(){
     return sel&&sel.method==='user-selected';
   }).length;
   showToast('✓ Pauta importada: '+parsed.entries.length+' formatos'
+    +(nInfImport?' · '+nInfImport+' influencer'+(nInfImport===1?'':'s'):'')
     +(nuevos?' ('+nuevos+' personalizados)':'')
     +(cambiados?' · '+cambiados+' cambiados manualmente':''));
 }
@@ -9453,7 +9528,7 @@ async function importarPautaEditorial(input){
       showToast('Formato no soportado. Usa .xlsx o .csv');
       return;
     }
-    if(!parsed.entries.length){
+    if(!parsed.entries.length&&!(parsed.influencers||[]).length&&!(parsed.infTotal>0)){
       showToast('No se encontraron formatos en el archivo');
       return;
     }

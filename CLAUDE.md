@@ -88,6 +88,15 @@ pautaPlats:[
 ] // imp: 52000 por unidad
 ```
 
+### Influencers al importar
+
+- Filas con MEDIO/ORIGEN "Influencers" (como salen en el Excel de la calculadora) no se parean con el catálogo:
+  `isPautaInfluencerRow`/`addPautaInfluencerRow` las leen como influencers (nombre = TIPO DE CONTENIDO, usuario = REFERENCIA,
+  CANT., PLATAFORMA DETALLE "Instagram · Reel · Colaborativo con Mega" → plataforma/formato/colaborativo, ALCANCE NETO = alcance,
+  IMPRESIONES sobre el alcance = patrocinadas, VALOR BRUTO = inversión). "Fee de Gestión" da el fee y "TOTAL … INFLUENCERS" el total
+  (si no hay inversión por influencer, queda como monto único). `applyPautaInfluencers` los suma al formato Influencers.
+  Así, un Excel exportado con detalle se puede pegar en una pauta con otras plataformas e importarse junto.
+
 ### Pareo de formatos
 
 - El nombre del formato manda. Plataformas y alcance desempatan y, si no calzan, el pareo pide confirmación
