@@ -19,6 +19,21 @@ Vercel (proyecto `calculadora-megamedia-2026`) publica automáticamente desde Gi
 del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` en `/` y
 `.vercelignore` deja fuera los archivos de trabajo.
 
+## Accesos
+
+- `EJECUTIVOS` lista quién puede entrar; `EJEC_PERFILES` da cargo y, con `cats`, limita el catálogo a esas
+  categorías (ej. Antonia Miranda, Ejecutiva Influencers: solo `influencers`). Con acceso limitado se ocultan los
+  otros grupos, la búsqueda, "Importar Pauta editorial" y "Crear OT WEB" (`.full-access-only`), y se desactivan
+  los formatos de otras categorías (`limpiarFmtsNoPermitidos`).
+
+## Patrocinio (marca interna)
+
+- Influencers: cada influencer tiene "¿Colaborativo con Mega?" (`colab`, sale en la plataforma: "Instagram · Colaborativo con Mega")
+  y "¿Patrocinado?" (`patrocinado` + `impPatro`): las impresiones = alcance + patrocinadas (`infImpTotal`); el alcance no cambia.
+- Si a un formato RRSS se le suben las impresiones sobre la base (`isFmtImpModified`) o un influencer es patrocinado,
+  `row.impModified` marca la fila: en la tabla de resultados (`td.patro`) y en el Excel (negrita + amarillo claro `PATRO_BG`)
+  alcance/impresiones quedan destacados, sin texto explicativo (es interno, no para el cliente).
+
 ## Pauta Excel e importación de formatos
 
 ### El Excel manda sobre el catálogo

@@ -275,6 +275,13 @@ input::-moz-placeholder,textarea::-moz-placeholder{color:var(--ph);opacity:1;fon
   display:flex;align-items:center;justify-content:center;gap:8px;transition:.15s;font-family:inherit;
   letter-spacing:.05em;text-transform:uppercase;margin-top:2px}
 .inf-add-btn:hover{background:rgba(0,200,150,.16);border-style:solid;box-shadow:0 0 0 1px rgba(0,200,150,.25)}
+td.num.patro{font-weight:800;background:rgba(255,214,0,.16)}
+.inf-yn{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
+.inf-yn-label{font-size:10.5px;color:var(--tx2)}
+.inf-yn-seg{display:inline-flex;border:1px solid var(--bd2);border-radius:99px;overflow:hidden;flex-shrink:0}
+.inf-yn-seg button{background:transparent;border:none;color:var(--tx2);font-size:10.5px;font-weight:700;padding:4px 11px;cursor:pointer;font-family:inherit}
+.inf-yn-seg button.on{background:var(--gr);color:#000}
+.inf-patro{background:rgba(0,200,150,.06);border:1px solid rgba(0,200,150,.35);border-radius:var(--r3);padding:7px 8px}
 .inf-add-btn .plus{font-size:20px;line-height:.5;font-weight:700;display:inline-block;transform:translateY(-1px)}
 
 /* Web / Display — plataformas dinámicas */
@@ -504,7 +511,8 @@ html[data-theme="day"] .rep-dates input[type="date"]{color-scheme:light}
 .user-chip.show{display:flex}
 .user-chip strong{font-size:12px}
 .user-chip-role{display:none;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 6px;border-radius:99px;background:rgba(0,200,232,.18);color:var(--cy)}
-html[data-admin="1"] .user-chip-role{display:inline-block}
+html[data-admin="1"] .user-chip-role,html[data-cargo="1"] .user-chip-role{display:inline-block}
+html[data-restricted="1"] .full-access-only{display:none!important}
 .user-chip button{background:none;border:none;color:var(--cy);cursor:pointer;font-size:11px;font-weight:700;padding:0}
 html:not([data-admin="1"]) .admin-only{display:none!important}
 .login-admin{margin-left:auto;font-size:9px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--cy)}
@@ -806,14 +814,14 @@ html[data-theme="day"] .login-card img{filter:none}
       <button class="btn btn-sec btn-xl" onclick="nuevaPropuesta()">Nueva propuesta</button>
     </div>
     <div class="btn-row">
-      <button class="btn btn-sec btn-full" onclick="document.getElementById('pautaFileInput').click()">Importar Pauta editorial</button>
+      <button class="btn btn-sec btn-full full-access-only" onclick="document.getElementById('pautaFileInput').click()">Importar Pauta editorial</button>
       <input type="file" id="pautaFileInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="importarPautaEditorial(this)"/>
       <button id="btnPlantillaEditorial" class="btn btn-sec btn-full admin-only" onclick="abrirPlantillaEditorialModal()">Descargar plantilla editorial</button>
     </div>
     <div class="btn-row">
       <button class="btn btn-excel" onclick="exportarExcel()">Excel</button>
       <button class="btn btn-pdf" onclick="exportarPDF()">PDF</button>
-      <button class="btn btn-sec btn-full" onclick="exportarOTWeb()">Crear OT WEB</button>
+      <button class="btn btn-sec btn-full full-access-only" onclick="exportarOTWeb()">Crear OT WEB</button>
     </div>
     <p id="appBuildTag" style="margin:6px 0 0;font-size:10px;color:var(--tx3);text-align:center">Actualizado · Corte Vertical $1.200.000</p>
   </div>
@@ -1923,7 +1931,7 @@ function initFmtState(f){
   const base={active:false,qty:1,dto:0,dtoControl:'pct',finalOverride:null,precio,imp,descCustom:null,nameOverride:null,radio:r,progNombre:'',rostroNombre:'',costoProd:0};
   if(isRadio) base.radioEntries=[newRadioEntry(f,RADIO_DEFAULT)];
   if(f.infType==='influencer'){
-    base.influencers=[{name:'',plat:'Instagram',reach:0,precio:0}];
+    base.influencers=[{name:'',plat:'Instagram',reach:0,precio:0,patrocinado:false,impPatro:0,colab:false}];
     base.paqueteMode=false;base.paqueteTotal=0;
   }
   if(esTipoWeb(f)) base.webPlats=[newWebPlatEntry(f,WEB_PLAT_DEFAULT)];
@@ -2363,7 +2371,7 @@ function calcFmtNeto(f,s){
 }
 function fmtImpTotal(f,s){
   if(!f||!s) return 0;
-  if(f.infType==='influencer') return calcInfluencerTotals(s).sumReach||0;
+  if(f.infType==='influencer') return calcInfluencerTotals(s).sumImp||0;
   const pautaM=s.pautaPlats&&s.pautaPlats.length?calcPautaPlatsMetrics(f,s):null;
   if(esTipoRRSS(f)) return calcRRSSFmtImp(f,s);
   if(pautaM) return pautaM.imp;
@@ -2697,9 +2705,10 @@ function pautaImpBaseline(f,s){
   if(f.imp!=null) return +f.imp||0;
   return +s.imp||0;
 }
+// Impresiones (y por ende alcance) subidas sobre la base del catálogo/Excel: hay que patrocinar
 function isFmtImpModified(f,s){
   if(!s||!f||!esTipoRRSS(f)) return false;
-  return Math.abs((+s.imp||0)-pautaImpBaseline(f,s))>=1;
+  return (+s.imp||0)-pautaImpBaseline(f,s)>=1;
 }
 function calcPautaPlatsMetrics(f,s){
   const plats=s.pautaPlats||[];
@@ -2908,9 +2917,25 @@ const EJECUTIVOS=[
   'Victor Gonzalez',
   'Victor Lagunas',
   'Ignacio Gonzalez',
+  'Antonia Miranda',
   'Gabriel Rojas'
 ];
 const ADMIN_EJECUTIVOS=['Gabriel Rojas'];
+// Perfiles con cargo y, si corresponde, acceso limitado a algunas categorías del catálogo (cats)
+const EJEC_PERFILES={
+  'Antonia Miranda':{cargo:'Ejecutiva Influencers',cats:['influencers']}
+};
+function ejecPerfil(nombre){return EJEC_PERFILES[nombre!=null?nombre:CURRENT_EJEC]||null;}
+function ejecCatsPermitidas(nombre){const p=ejecPerfil(nombre);return p&&p.cats?p.cats:null;}
+function catPermitida(catId){const c=ejecCatsPermitidas();return !c||c.includes(catId);}
+// Desactiva los formatos de categorías a las que el ejecutivo conectado no tiene acceso
+function limpiarFmtsNoPermitidos(){
+  if(!ejecCatsPermitidas()) return;
+  CATS.forEach(cat=>{
+    if(catPermitida(cat.id)) return;
+    cat.fmts.forEach(f=>{ if(STATE[f.id]&&STATE[f.id].active) STATE[f.id].active=false; });
+  });
+}
 let CURRENT_EJEC='';
 const DRAFT_KEY='mg_draft_v1';
 const DRAFT_ID=-1;
@@ -2944,6 +2969,13 @@ function applyEjecutivoUI(nombre){
   if(email) email.value=CURRENT_EJEC;
   if(isAdminEjec()) document.documentElement.setAttribute('data-admin','1');
   else document.documentElement.removeAttribute('data-admin');
+  const perfil=ejecPerfil();
+  const role=document.getElementById('userChipRole');
+  if(role) role.textContent=isAdminEjec()?'Admin':(perfil&&perfil.cargo||'');
+  if(perfil&&perfil.cargo&&!isAdminEjec()) document.documentElement.setAttribute('data-cargo','1');
+  else document.documentElement.removeAttribute('data-cargo');
+  if(ejecCatsPermitidas()) document.documentElement.setAttribute('data-restricted','1');
+  else document.documentElement.removeAttribute('data-restricted');
 }
 function loginEjecutivo(nombre){
   if(!EJECUTIVOS.includes(nombre)) return;
@@ -2951,6 +2983,7 @@ function loginEjecutivo(nombre){
   applyEjecutivoUI(nombre);
   document.documentElement.classList.remove('need-login');
   persistEmailPref();
+  if(document.getElementById('fmtList')) withDraftMuted(()=>{buildFmts();render();});
   showToast('Hola, '+nombre.split(' ')[0]);
   pushLocalHistToTeam();
 }
@@ -2967,7 +3000,7 @@ function renderLoginList(){
     '<button type="button" class="login-btn" onclick="loginEjecutivo(\''+n.replace(/'/g,'\\\'')+'\')">'
     +'<span class="login-avatar">'+escHtml(iniciales(n))+'</span>'
     +'<span class="login-name">'+escHtml(n)+'</span>'
-    +(isAdminEjec(n)?'<span class="login-admin">Admin</span>':'')
+    +(isAdminEjec(n)?'<span class="login-admin">Admin</span>':(ejecPerfil(n)&&ejecPerfil(n).cargo?'<span class="login-admin">'+escHtml(ejecPerfil(n).cargo)+'</span>':''))
     +'</button>'
   ).join('');
 }
@@ -3551,17 +3584,35 @@ function refreshWebPlatUI(id){
 function recalcInfluencers(id){
   const s=STATE[id];
   if(!s||!s.influencers) return;
-  const sumReach  = s.influencers.reduce((a,x)=>a+(+x.reach ||0),0);
   const sumPrecio = s.influencers.reduce((a,x)=>a+(+x.precio||0),0);
-  s.imp    = sumReach;
+  s.imp    = s.influencers.reduce((a,x)=>a+infImpTotal(x),0);
   s.precio = s.paqueteMode ? (+s.paqueteTotal||0) : sumPrecio;
 }
+// Impresiones de un influencer: su alcance más las impresiones patrocinadas negociadas (si es patrocinado)
+function infImpPatro(x){return x&&x.patrocinado?(+x.impPatro||0):0;}
+function infImpTotal(x){return (+x.reach||0)+infImpPatro(x);}
 function calcInfluencerTotals(s){
   const sumReach=s.influencers.reduce((a,x)=>a+(+x.reach||0),0);
+  const sumImp=s.influencers.reduce((a,x)=>a+infImpTotal(x),0);
   const sumPrecio=s.influencers.reduce((a,x)=>a+(+x.precio||0),0);
   const bruto=s.paqueteMode?(+s.paqueteTotal||0):sumPrecio;
   const {neto,desc}=netoDesdeBruto(bruto,s.dto||0);
-  return{sumReach,bruto,desc,neto};
+  return{sumReach,sumImp,bruto,desc,neto};
+}
+function infYesNo(id,idx,field,val,label){
+  const btn=(v,txt)=>'<button type="button" class="'+(!!val===v?'on':'')+'" aria-pressed="'+(!!val===v)+'"'
+    +' onclick="setInfluencerFlag(\''+id+'\','+idx+',\''+field+'\','+v+')">'+txt+'</button>';
+  return '<div class="inf-yn"><span class="inf-yn-label">'+label+'</span>'
+    +'<span class="inf-yn-seg" role="group" aria-label="'+label+'">'+btn(true,'Sí')+btn(false,'No')+'</span></div>';
+}
+function setInfluencerFlag(id,idx,field,val){
+  const s=STATE[id]; if(!s||!s.influencers||!s.influencers[idx]) return;
+  s.influencers[idx][field]=!!val;
+  recalcInfluencers(id);
+  rerenderInfluencer(id);
+}
+function infDisplayPlat(inf){
+  return (inf.plat||'')+(inf.colab?' · Colaborativo con Mega':'');
 }
 function displayInfluencer(s){
   if(!s||!s.influencers||!s.influencers.length) return '';
@@ -3569,7 +3620,7 @@ function displayInfluencer(s){
     .filter(x=>(x.name||'').trim()||(+x.reach||0)>0||(+x.precio||0)>0)
     .map(x=>{
       const nm=(x.name||'').trim()||'(sin nombre)';
-      return nm+(x.plat?' ('+x.plat+')':'');
+      return nm+(x.plat?' ('+infDisplayPlat(x)+')':'');
     });
   return parts.join(' · ');
 }
@@ -3578,7 +3629,7 @@ function renderInfluencerGrid(f, s){
   if(!s.influencers||!s.influencers.length){
     // Migración de propuestas guardadas antes de la nueva estructura
     const legacyReach=+s.imp||0, legacyPrecio=+s.precio||0;
-    s.influencers=[{name:'',plat:'Instagram',reach:legacyReach,precio:legacyPrecio}];
+    s.influencers=[{name:'',plat:'Instagram',reach:legacyReach,precio:legacyPrecio,patrocinado:false,impPatro:0,colab:false}];
     if(s.paqueteMode==null) s.paqueteMode=false;
     if(s.paqueteTotal==null) s.paqueteTotal=0;
   }
@@ -3600,6 +3651,15 @@ function renderInfluencerGrid(f, s){
         +'<div><label>Alcance (manual)</label>'
           +'<input type="text" data-m="1" value="'+fmtMiles(+inf.reach||0)+'"'
           +' oninput="updInfluencerField(\''+id+'\','+idx+',\'reach\',parseMiles(this.value))"/></div>'
+        +'<div class="full">'+infYesNo(id,idx,'colab',inf.colab,'¿Colaborativo con Mega?')+'</div>'
+        +'<div class="full'+(inf.patrocinado?' inf-patro':'')+'">'+infYesNo(id,idx,'patrocinado',inf.patrocinado,'¿Patrocinado?')
+          +(inf.patrocinado
+            ? '<label style="margin-top:6px">Impresiones patrocinadas adicionales</label>'
+              +'<input type="text" data-m="1" value="'+fmtMiles(+inf.impPatro||0)+'" placeholder="Ej: 50.000"'
+              +' oninput="updInfluencerField(\''+id+'\','+idx+',\'impPatro\',parseMiles(this.value))"/>'
+              +'<div class="inf-patro-tot" style="font-size:10px;color:var(--tx3);margin-top:4px">Total impresiones: <strong>'+f0(infImpTotal(inf))+'</strong> (alcance + patrocinadas)</div>'
+            : '')
+        +'</div>'
         +(!s.paqueteMode
           ? '<div class="full"><label>Inversión (CLP)</label>'
             +'<input type="text" data-m="1" value="'+fmtMiles(+inf.precio||0)+'"'
@@ -3643,7 +3703,7 @@ function renderInfluencerGrid(f, s){
 }
 function addInfluencer(id){
   const s=STATE[id]; if(!s||!s.influencers) return;
-  s.influencers.push({name:'',plat:'Instagram',reach:0,precio:0});
+  s.influencers.push({name:'',plat:'Instagram',reach:0,precio:0,patrocinado:false,impPatro:0,colab:false});
   rerenderInfluencer(id);
 }
 function removeInfluencer(id, idx){
@@ -3655,6 +3715,8 @@ function updInfluencerField(id, idx, field, value){
   const s=STATE[id]; if(!s||!s.influencers||!s.influencers[idx]) return;
   s.influencers[idx][field]=value;
   recalcInfluencers(id);
+  const patroTot=document.querySelector('#inf_card_'+id+'_'+idx+' .inf-patro-tot strong');
+  if(patroTot) patroTot.textContent=f0(infImpTotal(s.influencers[idx]));
   const pEl=document.getElementById('p_'+id+'_sync');
   const iEl=document.getElementById('i_'+id+'_sync');
   if(pEl) pEl.value=s.precio;
@@ -3823,13 +3885,13 @@ function countActiveInCat(cat){
   return (cat.fmts||[]).filter(f=>STATE[f.id]&&STATE[f.id].active).length;
 }
 function countActiveInMega(mg){
-  return (mg.catIds||[]).reduce((n,id)=>{
+  return (mg.catIds||[]).filter(catPermitida).reduce((n,id)=>{
     const cat=CATS.find(c=>c.id===id);
     return n+(cat?countActiveInCat(cat):0);
   },0);
 }
 function totalInMega(mg){
-  return (mg.catIds||[]).reduce((n,id)=>{
+  return (mg.catIds||[]).filter(catPermitida).reduce((n,id)=>{
     const cat=CATS.find(c=>c.id===id);
     return n+(cat&&cat.fmts?cat.fmts.length:0);
   },0);
@@ -4094,6 +4156,7 @@ function filtrarFormatos(q){
   const term=q.toLowerCase().trim();
   const matches=[];
   CATS.forEach(cat=>{
+    if(!catPermitida(cat.id)) return;
     cat.fmts.forEach(f=>{
       const name=(f.name||'').toLowerCase();
       if(name.includes(term)) matches.push({f, cat});
@@ -4258,21 +4321,29 @@ function renderCatGroup(cat){
   </div>`;
 }
 
+// Con acceso limitado a una sola categoría del grupo, el grupo toma el nombre de esa categoría
+function navGroupLabel(mg){
+  const cats=mg.catIds.filter(catPermitida);
+  if(ejecCatsPermitidas()&&cats.length===1) return CAT_LABELS_SHORT[cats[0]]||mg.label;
+  return mg.label;
+}
 function buildFmts(){
   loadFmtNavState();
+  limpiarFmtsNoPermitidos();
+  const navGroups=NAV_MEGA_GROUPS.filter(mg=>mg.catIds.some(catPermitida));
   const nav=document.getElementById('catNav');
   if(nav){
-    nav.innerHTML=NAV_MEGA_GROUPS.map(mg=>{
+    nav.innerHTML=navGroups.map(mg=>{
       const active=countActiveInMega(mg);
       const total=totalInMega(mg);
       return`<a class="cat-nav-btn ${mg.cls}${active?' has-active':''}" href="#mega_${mg.id}" data-mega="${mg.id}" onclick="scrollToMega('${mg.id}');return false;">`
-        +mg.icon+' '+mg.label
+        +mg.icon+' '+navGroupLabel(mg)
         +`<span class="cat-nav-count${active?'':' zero'}">${active||total}</span></a>`;
     }).join('');
   }
 
-  document.getElementById('fmtList').innerHTML=NAV_MEGA_GROUPS.map(mg=>{
-    const cats=mg.catIds.map(id=>CATS.find(c=>c.id===id)).filter(Boolean);
+  document.getElementById('fmtList').innerHTML=navGroups.map(mg=>{
+    const cats=mg.catIds.filter(catPermitida).map(id=>CATS.find(c=>c.id===id)).filter(Boolean);
     if(!cats.length) return '';
     const active=countActiveInMega(mg);
     const total=totalInMega(mg);
@@ -4281,7 +4352,7 @@ function buildFmts(){
       <div class="mega-group-header" role="button" tabindex="0" onclick="toggleMegaGroup('${mg.id}',event)">
         <span class="cat-chev">▸</span>
         <span class="mega-group-icon">${mg.icon}</span>
-        <span class="mega-group-title">${mg.label}</span>
+        <span class="mega-group-title">${navGroupLabel(mg)}</span>
         <span class="mega-group-meta" id="mega_meta_${mg.id}">${active?active+' en uso · ':''}${total} formatos</span>
       </div>
       <div class="mega-group-body">${cats.map(renderCatGroup).join('')}</div>
@@ -4411,15 +4482,17 @@ function getRows(){
         out.push({
           f,s:{...s,qty:1},
           bruto:0,desc:0,neto:0,imp:0,alc:0,cpm:0,
-          infIdx,infName:nm,infPlat:inf.plat||'',
-          infReach:reach,infDetailRow:true
+          infIdx,infName:nm,infPlat:infDisplayPlat(inf),
+          infReach:reach,infImp:infImpTotal(inf),infDetailRow:true,
+          impModified:infImpPatro(inf)>0
         });
       });
       out.push({
         f,s,
         bruto:tot.bruto,desc:tot.desc,neto:tot.neto,
-        imp:tot.sumReach,alc:tot.sumReach,cpm:0,
-        infTotalRow:true,infName:'TOTAL INFLUENCERS'
+        imp:tot.sumImp,alc:tot.sumReach,cpm:0,
+        infTotalRow:true,infName:'TOTAL INFLUENCERS',
+        impModified:tot.sumImp>tot.sumReach
       });
       return;
     }
@@ -4644,7 +4717,7 @@ function render(){
         <td class="num">1</td>
         <td class="num">—</td>
         <td class="num" style="color:var(--tx3)">—</td>
-        <td class="num">${r.infReach>0?f0(r.infReach):'—'}</td>
+        <td class="num${r.impModified?' patro':''}">${r.infImp>0?f0(r.infImp):'—'}</td>
         <td class="num">${r.infReach>0?f0(r.infReach):'—'}</td>
         <td class="num">—</td>
         <td class="num">—</td>
@@ -4662,7 +4735,7 @@ function render(){
         <td class="num">1</td>
         <td class="num">${r.s.dto>0?r.s.dto+'%':'—'}</td>
         <td class="num inv" style="font-weight:800">${fM(r.neto)}</td>
-        <td class="num">${r.imp>0?f0(r.imp):'—'}</td>
+        <td class="num${r.impModified?' patro':''}">${r.imp>0?f0(r.imp):'—'}</td>
         <td class="num">${r.alc>0?f0(r.alc):'—'}</td>
         <td class="num">—</td>
         <td class="num">—</td>
@@ -4684,8 +4757,8 @@ function render(){
         <td class="num">${r.s.qty}</td>
         <td class="num">${r.s.dto>0?r.s.dto+'%':'—'}</td>
         <td class="num inv">${fM(r.neto)}</td>
-        <td class="num">${r.imp>0?f0(r.imp):'—'}</td>
-        <td class="num">${r.alc>0?f0(r.alc):'—'}</td>
+        <td class="num${r.impModified?' patro':''}">${r.imp>0?f0(r.imp):'—'}</td>
+        <td class="num${r.impModified?' patro':''}">${r.alc>0?f0(r.alc):'—'}</td>
         <td class="num">${fM(r.cpm)}</td>
         <td class="num" style="color:var(--am)">${(()=>{const id=r.f.id;if(id==='advideo')return'2.5%';if(/^dai/.test(id))return'0.75%';if(id==='itt')return'2%';if(id==='itt_video')return'—';if(id==='skin_video_cpm')return'1%';if(id==='skin')return'1%';if(id==='banner_display')return'1%';if(id==='ig_social_extend')return'1%';if(id==='rich_media')return'1%';return'—';})()}</td>
         <td class="num" style="color:var(--cy)">${(()=>{const id=r.f.id;if(id==='advideo')return'78%';if(/^dai/.test(id))return'95%';if(id==='itt_video')return'40%';if(id==='skin_video_cpm')return'50%';return'—';})()}</td>
@@ -5788,6 +5861,7 @@ async function exportarExcel(){
       orange:'FFE67E22', green:'FF1A8F3C', grayLight:'FFF2F4F7', grayDark:'FF8496AF',
       sub1:'FFE8F4FB', sub2:'FFD0E9F7', blue2:'FF4A90D9', blue3:'FF3570A0',
     };
+    const PATRO_BG='FFFFF2CC'; // amarillo claro: impresiones a patrocinar
 
     const wb = new ExcelJS.Workbook();
 
@@ -6000,7 +6074,7 @@ async function exportarExcel(){
           sc(r,6,1,{bg,fg:C.black,bold:true,sz:9,ha:'center'});
           sc(r,7,row.infPlat||'—',{bg:bgS,fg:C.black,sz:9,ha:'left',wrap:true});
           sc(r,8,row.infReach>0?row.infReach:'',{bg:bgS,fg:C.black,sz:9,ha:'right',nfmt:'#,##0'});
-          sc(r,9,row.infReach>0?row.infReach:'',{bg,fg:C.black,sz:9,ha:'right',nfmt:'#,##0'});
+          sc(r,9,row.infImp>0?row.infImp:'',{bg:row.impModified?PATRO_BG:bg,fg:C.black,sz:9,ha:'right',nfmt:'#,##0',bold:!!row.impModified});
           sc(r,10,'',{bg,fg:C.grayDark,sz:9,ha:'right'});
           sc(r,11,'',{bg,fg:C.grayDark,sz:9,ha:'right'});
           sc(r,12,'',{bg,fg:C.grayDark,sz:9,ha:'center'});
@@ -6021,7 +6095,7 @@ async function exportarExcel(){
           sc(r,6,1,{bg,fg:C.black,bold:true,sz:9,ha:'center'});
           sc(r,7,row.s.influencers.length+' influencer'+(row.s.influencers.length!==1?'s':''),{bg:bgS,fg:C.black,sz:9,ha:'left',wrap:true});
           sc(r,8,row.alc>0?row.alc:'',{bg:bgS,fg:C.black,sz:9,ha:'right',nfmt:'#,##0'});
-          sc(r,9,row.imp>0?row.imp:'',{bg,fg:C.black,sz:9,ha:'right',nfmt:'#,##0'});
+          sc(r,9,row.imp>0?row.imp:'',{bg:row.impModified?PATRO_BG:bg,fg:C.black,sz:9,ha:'right',nfmt:'#,##0',bold:!!row.impModified});
           sc(r,10,'',{bg,fg:C.grayDark,sz:9,ha:'right'});
           sc(r,11,row.bruto,{bg,fg:'FF5A5A5A',sz:9,ha:'right',nfmt:'"$"#,##0'});
           sc(r,12,row.s.dto>0?row.s.dto+' %':'',{bg,fg:row.s.dto>0?'FFCC6600':C.grayDark,sz:9,ha:'center'});
@@ -6056,8 +6130,9 @@ async function exportarExcel(){
          }}
         sc(r,6,row.s.qty,{bg,fg:C.black,bold:true,sz:9,ha:'center'});
         sc(r,7,platVal,{bg:bgS,fg:(row.webPlatRadio||row.radioStation)?'FFCC6600':C.black,sz:9,ha:'left',wrap:true});
-        sc(r,8,row.alc>0?row.alc:'',{bg:bgS,fg:C.black,sz:9,ha:'right',nfmt:'#,##0'});
-        sc(r,9,row.imp>0?row.imp:'',{bg,fg:C.black,sz:9,ha:'right',nfmt:'#,##0',bold:!!row.impModified});
+        // Impresiones/alcance subidos sobre la base: marca interna (negrita + amarillo claro) para patrocinar
+        sc(r,8,row.alc>0?row.alc:'',{bg:row.impModified?PATRO_BG:bgS,fg:C.black,sz:9,ha:'right',nfmt:'#,##0',bold:!!row.impModified});
+        sc(r,9,row.imp>0?row.imp:'',{bg:row.impModified?PATRO_BG:bg,fg:C.black,sz:9,ha:'right',nfmt:'#,##0',bold:!!row.impModified});
         // CTR / VTR por formato
         const _id=row.f.id;
         const ctrVal=(()=>{
@@ -6430,7 +6505,7 @@ async function exportarPDF(){
           td(1,{bg,bold:true,align:'center'}),
           td(esc(row.infPlat||'—'),{bg:bgS,align:'left'}),
           td(row.infReach>0?f0(row.infReach):'',{bg:bgS,align:'right'}),
-          td(row.infReach>0?f0(row.infReach):'',{bg,align:'right'}),
+          td(row.infImp>0?f0(row.infImp):'',{bg,align:'right'}),
           td('',{bg,align:'right'}),
           td('',{bg,align:'center'}),
           td('',{bg,align:'center'}),
