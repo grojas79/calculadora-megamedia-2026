@@ -343,6 +343,9 @@ td.num.patro{font-weight:800;background:rgba(255,214,0,.16)}
 .inf-mode-row{display:flex;align-items:center;gap:7px;padding:8px 2px;margin-top:4px;border-top:1px solid var(--bd)}
 .inf-mode-check{accent-color:var(--gr);width:14px;height:14px;cursor:pointer;flex-shrink:0}
 .inf-mode-label{font-size:11px;color:var(--tx);cursor:pointer;user-select:none;font-weight:500}
+/* .fmt-grid input da width:100% a todo input: la casilla debe quedar chica y el texto ocupar el resto */
+.fmt-grid .inf-mode-row .inf-mode-check{width:14px;height:14px;flex:0 0 14px;padding:0;margin:0}
+.fmt-grid .inf-mode-row .inf-mode-label{flex:1;min-width:0;margin:0;font-size:11px;color:var(--tx)}
 .inf-mode-label .hint{color:var(--tx3);font-size:10px;font-weight:400;display:block;margin-top:1px}
 .inf-paquete{margin-top:2px;background:rgba(0,200,150,.06);border:1px solid var(--gr);border-radius:var(--r3);padding:9px 10px}
 .inf-paquete label{display:block;font-size:10.5px;color:var(--gr);margin-bottom:5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
@@ -865,6 +868,18 @@ html[data-theme="day"] .login-card img{filter:none}
 </div><!-- /layout -->
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+ <div class="pauta-overlay" id="expInfOverlay" role="dialog" aria-modal="true" aria-labelledby="expInfTitle">
+  <div class="pauta-modal" style="max-width:480px">
+    <div class="pauta-modal-hdr" id="expInfTitle">¿Cómo exportar Influencers?</div>
+    <div class="pauta-modal-body">
+      <button type="button" class="btn btn-sec btn-full" data-v="detalle" style="text-align:left;margin-bottom:8px;padding:10px 12px">
+        <strong>Con inversión por influencer</strong><br><span style="font-size:11px;opacity:.75">Cada influencer con sus métricas y su inversión.</span></button>
+      <button type="button" class="btn btn-sec btn-full" data-v="total" style="text-align:left;padding:10px 12px">
+        <strong>Solo métricas + Total Inversión Influencers</strong><br><span style="font-size:11px;opacity:.75">Cada influencer con sus métricas, sin inversión individual.</span></button>
+    </div>
+    <div class="pauta-modal-ft"><button type="button" class="btn btn-sec" data-v="cancel">Cancelar</button></div>
+  </div>
+</div>
 <div class="pauta-overlay" id="pautaOverlay" onclick="if(event.target===this)cerrarPautaModal()">
   <div class="pauta-modal">
     <div class="pauta-modal-hdr" id="pautaModalTitle">Importar Pauta editorial</div>
@@ -3584,9 +3599,43 @@ function refreshWebPlatUI(id){
 function recalcInfluencers(id){
   const s=STATE[id];
   if(!s||!s.influencers) return;
-  const sumPrecio = s.influencers.reduce((a,x)=>a+(+x.precio||0),0);
   s.imp    = s.influencers.reduce((a,x)=>a+infImpTotal(x),0);
-  s.precio = s.paqueteMode ? (+s.paqueteTotal||0) : sumPrecio;
+  s.precio = infBaseInv(s)+infFee(s);
+}
+// Inversión de los influencers (sin fee): suma por influencer o monto único
+function infBaseInv(s){
+  if(!s||!s.influencers) return 0;
+  return s.paqueteMode?(+s.paqueteTotal||0):s.influencers.reduce((a,x)=>a+(+x.precio||0),0);
+}
+// Fee de Gestión: se suma a la inversión de influencers; si no es visible para el cliente, va incluido sin línea propia
+function infFee(s){return Math.max(0,+(s&&s.feeGestion)||0);}
+function infFeeVisible(s){return !(s&&s.feeVisible===false);}
+function infSummaryHtml(s){
+  const sumReach=s.influencers.reduce((a,x)=>a+(+x.reach||0),0);
+  const base=infBaseInv(s), fee=infFee(s);
+  return '<span>Total alcance: <strong>'+f0(sumReach)+'</strong> usuarios</span>'
+    +'<span>Inversión influencers: <strong>$'+f0(base)+'</strong></span>'
+    +(fee>0?'<span>Fee de Gestión: <strong>$'+f0(fee)+'</strong>'+(infFeeVisible(s)?'':' (no visible)')+'</span>'
+      +'<span>Total: <strong>$'+f0(base+fee)+'</strong></span>':'');
+}
+function refreshInfSummary(id){
+  const s=STATE[id]; if(!s) return;
+  const wrap=document.querySelector('#fi_'+id+' .inf-summary');
+  if(wrap) wrap.innerHTML=infSummaryHtml(s);
+  const pEl=document.getElementById('p_'+id+'_sync');
+  if(pEl) pEl.value=s.precio;
+}
+function updInfFee(id,value){
+  const s=STATE[id]; if(!s) return;
+  s.feeGestion=+value||0;
+  recalcInfluencers(id);
+  refreshInfSummary(id);
+  upd(id);
+}
+function setInfFeeVisible(id,val){
+  const s=STATE[id]; if(!s) return;
+  s.feeVisible=!!val;
+  rerenderInfluencer(id);
 }
 // Impresiones de un influencer: su alcance más las impresiones patrocinadas negociadas (si es patrocinado)
 function infImpPatro(x){return x&&x.patrocinado?(+x.impPatro||0):0;}
@@ -3595,9 +3644,10 @@ function calcInfluencerTotals(s){
   const sumReach=s.influencers.reduce((a,x)=>a+(+x.reach||0),0);
   const sumImp=s.influencers.reduce((a,x)=>a+infImpTotal(x),0);
   const sumPrecio=s.influencers.reduce((a,x)=>a+(+x.precio||0),0);
-  const bruto=s.paqueteMode?(+s.paqueteTotal||0):sumPrecio;
+  const base=infBaseInv(s), fee=infFee(s);
+  const bruto=base+fee;
   const {neto,desc}=netoDesdeBruto(bruto,s.dto||0);
-  return{sumReach,sumImp,bruto,desc,neto};
+  return{sumReach,sumImp,sumPrecio,base,fee,bruto,desc,neto};
 }
 function infYesNo(id,idx,field,val,label){
   const btn=(v,txt)=>'<button type="button" class="'+(!!val===v?'on':'')+'" aria-pressed="'+(!!val===v)+'"'
@@ -3695,7 +3745,7 @@ function renderInfluencerGrid(f, s){
             : '')
         +'</div>'
         +(!s.paqueteMode
-          ? '<div class="full"><label>Inversión (CLP)</label>'
+          ? '<div class="full"><label>Inversión del influencer (CLP)</label>'
             +'<input type="text" data-m="1" value="'+fmtMiles(+inf.precio||0)+'"'
             +' oninput="updInfluencerField(\''+id+'\','+idx+',\'precio\',parseMiles(this.value))"/></div>'
           : '')
@@ -3725,10 +3775,20 @@ function renderInfluencerGrid(f, s){
           +' oninput="updPaqueteTotal(\''+id+'\',parseMiles(this.value))"/>'
         +'</div>'
         : '')
-      +'<div class="inf-summary">'
-        +'<span>Total alcance: <strong>'+f0(sumReach)+'</strong> usuarios</span>'
-        +'<span>Total inversión: <strong>$'+f0(s.paqueteMode?(+s.paqueteTotal||0):sumPrecio)+'</strong></span>'
+      +'<div class="inf-paquete inf-fee">'
+        +'<label>Fee de Gestión (CLP)</label>'
+        +'<input type="text" data-m="1" value="'+fmtMiles(infFee(s))+'" placeholder="Ej: 500.000"'
+        +' oninput="updInfFee(\''+id+'\',parseMiles(this.value))"/>'
+        +'<div class="inf-yn" style="margin-top:7px"><span class="inf-yn-label">Visible para cliente</span>'
+          +'<span class="inf-yn-seg" role="group" aria-label="Fee visible para cliente">'
+            +'<button type="button" class="'+(infFeeVisible(s)?'on':'')+'" aria-pressed="'+infFeeVisible(s)+'" onclick="setInfFeeVisible(\''+id+'\',true)">Sí</button>'
+            +'<button type="button" class="'+(!infFeeVisible(s)?'on':'')+'" aria-pressed="'+(!infFeeVisible(s))+'" onclick="setInfFeeVisible(\''+id+'\',false)">No</button>'
+          +'</span></div>'
+        +'<div style="font-size:10px;color:var(--tx3);margin-top:4px">'
+          +(infFeeVisible(s)?'Sale como línea propia en el Excel y el PDF.':'No sale como línea: va incluido en la inversión de influencers.')
+        +'</div>'
       +'</div>'
+      +'<div class="inf-summary">'+infSummaryHtml(s)+'</div>'
     +'</div>'
     +'<div style="display:none"><input type="number" id="i_'+id+'_sync" value="'+(+s.imp||0)+'"/></div>'
     +'<div style="display:none"><input type="number" id="p_'+id+'_sync" value="'+(+s.precio||0)+'"/></div>'
@@ -3761,13 +3821,7 @@ function updInfluencerField(id, idx, field, value){
   if(pEl) pEl.value=s.precio;
   if(iEl) iEl.value=s.imp;
   // Actualizar el resumen en vivo sin re-render (para no perder foco)
-  const wrap=document.querySelector('#fi_'+id+' .inf-summary');
-  if(wrap){
-    const sumReach = s.influencers.reduce((a,x)=>a+(+x.reach||0),0);
-    const sumPrecio= s.influencers.reduce((a,x)=>a+(+x.precio||0),0);
-    wrap.innerHTML='<span>Total alcance: <strong>'+f0(sumReach)+'</strong> usuarios</span>'
-      +'<span>Total inversión: <strong>$'+f0(s.paqueteMode?(+s.paqueteTotal||0):sumPrecio)+'</strong></span>';
-  }
+  refreshInfSummary(id);
   upd(id);
 }
 function togglePaquete(id, checked){
@@ -3782,13 +3836,57 @@ function updPaqueteTotal(id, value){
   recalcInfluencers(id);
   const pEl=document.getElementById('p_'+id+'_sync');
   if(pEl) pEl.value=s.precio;
-  const wrap=document.querySelector('#fi_'+id+' .inf-summary');
-  if(wrap){
-    const sumReach = s.influencers.reduce((a,x)=>a+(+x.reach||0),0);
-    wrap.innerHTML='<span>Total alcance: <strong>'+f0(sumReach)+'</strong> usuarios</span>'
-      +'<span>Total inversión: <strong>$'+f0(s.paqueteTotal)+'</strong></span>';
-  }
+  refreshInfSummary(id);
   upd(id);
+}
+// Expande las filas de influencers para la tabla/Excel/PDF:
+// - detalle: inversión por influencer (infInv/infInvNeto). Con fee no visible, el fee se reparte en proporción a su inversión.
+// - fila "Fee de Gestión" antes del total si el fee es visible (o siempre en la vista interna).
+// Las filas agregadas no suman: los totales siguen saliendo de la fila TOTAL.
+function expandInfExportRows(rows,opts){
+  opts=opts||{};
+  const detalle=opts.detalle!==false, interna=!!opts.interna;
+  const out=[];
+  rows.forEach(r=>{
+    if(!(r.f&&r.f.infType==='influencer')||!(r.infDetailRow||r.infTotalRow)){out.push(r);return;}
+    const s=STATE[r.f.id]||r.s;
+    const tot=calcInfluencerTotals(s);
+    const ratio=tot.bruto>0?tot.neto/tot.bruto:1;
+    const feeOculto=!interna&&!infFeeVisible(s)&&tot.fee>0;
+    if(r.infDetailRow){
+      const inf=s.influencers[r.infIdx]||{};
+      let inv=null;
+      if(detalle&&!s.paqueteMode){
+        inv=+inf.precio||0;
+        if(feeOculto&&tot.sumPrecio>0) inv+=tot.fee*inv/tot.sumPrecio;
+      }
+      out.push({...r,infInv:inv,infInvNeto:inv==null?null:inv*ratio});
+      return;
+    }
+    if(tot.fee>0&&(interna||infFeeVisible(s))){
+      out.push({f:r.f,s:r.s,bruto:0,desc:0,neto:0,imp:0,alc:0,cpm:0,
+        infFeeRow:true,infFee:tot.fee,infFeeNeto:tot.fee*ratio,infFeeOculto:!infFeeVisible(s)});
+    }
+    out.push({...r,infDetalleInv:detalle&&!s.paqueteMode});
+  });
+  return out;
+}
+let EXPORT_INF_DETALLE=true;
+// Antes de exportar: ¿inversión por influencer o solo métricas + Total Inversión Influencers?
+function preguntarDetalleInfluencers(rows){
+  const hay=rows.some(r=>r.infTotalRow&&!(STATE[r.f.id]||r.s).paqueteMode
+    &&(STATE[r.f.id]||r.s).influencers.some(x=>(+x.precio||0)>0));
+  if(!hay) return Promise.resolve(true);
+  return new Promise(resolve=>{
+    const ov=document.getElementById('expInfOverlay');
+    const fin=v=>{ov.classList.remove('show');ov.onclick=null;resolve(v);};
+    ov.querySelector('[data-v="detalle"]').onclick=()=>fin(true);
+    ov.querySelector('[data-v="total"]').onclick=()=>fin(false);
+    ov.querySelector('[data-v="cancel"]').onclick=()=>fin(null);
+    ov.onclick=e=>{if(e.target===ov) fin(null);};
+    ov.classList.add('show');
+    ov.querySelector('[data-v="detalle"]').focus();
+  });
 }
 function rerenderInfluencer(id){
   const f=allFmts().find(x=>x.id===id);
@@ -4746,17 +4844,31 @@ function render(){
       </td>
     </tr>`;
     if(!catRows.length) return;
-    catRows.forEach(r=>{
+    expandInfExportRows(catRows,{detalle:true,interna:true}).forEach(r=>{
+      if(r.infFeeRow){
+        tbody+=`<tr>
+        <td><strong>Fee de Gestión</strong>${r.infFeeOculto?'<div style="font-size:9.5px;color:var(--tx3);margin-top:2px">No visible para cliente</div>':''}</td>
+        <td style="font-size:10px">—</td>
+        <td class="desc-cell" style="color:var(--tx3);font-size:10px">—</td>
+        <td>Precio fijo</td>
+        <td class="num">${fM(r.infFee)}</td>
+        <td class="num">1</td>
+        <td class="num">—</td>
+        <td class="num" style="color:var(--tx3)">${fM(r.infFeeNeto)}</td>
+        <td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td>
+      </tr>`;
+        return;
+      }
       if(r.infDetailRow){
         tbody+=`<tr>
         <td><strong>${escHtml(r.infName)}</strong>${r.infUser?`<div style="font-size:9.5px;margin-top:2px">${r.infUrl?`<a href="${escHtml(r.infUrl)}" target="_blank" rel="noopener" style="color:var(--cy)">${escHtml(r.infUser)}</a>`:escHtml(r.infUser)}</div>`:''}</td>
         <td style="font-size:10px">${escHtml(r.infPlat||'—')}</td>
         <td class="desc-cell" style="color:var(--tx3);font-size:10px">—</td>
         <td>Precio fijo</td>
-        <td class="num">—</td>
+        <td class="num">${r.infInv>0?fM(r.infInv):'—'}</td>
         <td class="num">1</td>
         <td class="num">—</td>
-        <td class="num" style="color:var(--tx3)">—</td>
+        <td class="num" style="color:var(--tx3)">${r.infInvNeto>0?fM(r.infInvNeto):'—'}</td>
         <td class="num${r.impModified?' patro':''}">${r.infImp>0?f0(r.infImp):'—'}</td>
         <td class="num">${r.infReach>0?f0(r.infReach):'—'}</td>
         <td class="num">—</td>
@@ -5877,6 +5989,9 @@ async function exportarExcel(){
   const rows=getRows();
   if(!rows.length){showToast('Sin formatos activos');return;}
   if(!validarObligatorios(rows)) return;
+  const infDet=await preguntarDetalleInfluencers(rows);
+  if(infDet===null) return;
+  EXPORT_INF_DETALLE=infDet;
 
   const btn=document.querySelector('[onclick="exportarExcel()"]');
   if(btn){btn.textContent='Generando…';btn.disabled=true;}
@@ -6072,7 +6187,7 @@ async function exportarExcel(){
           borderRange(ws,dataRowN,1,dataRowN,NCOLS);
           dataRowN++;}
       }
-      catRows.forEach(row=>{
+      expandInfExportRows(catRows,{detalle:EXPORT_INF_DETALLE}).forEach(row=>{
         const bg=row.infTotalRow?'FFE8F4FC':(row.webPlatRadio?'FFFFF3E8':stripes[idx%2]);
         const bgS=row.infDetailRow?'FFF5F5F5':(row.webPlatRadio?'FFFFF8F0':subs[idx%2]);
         const _desc=getDescExcel(row.f);
@@ -6085,7 +6200,9 @@ async function exportarExcel(){
         const medioPre=exportMedioForRow(row,sectionLabel);
 
         let rh;
-        if(row.infDetailRow){
+        if(row.infFeeRow){
+          rh=15;
+        } else if(row.infDetailRow){
           rh=excelDataRowHeight([
             {text:'Influencers',col:1},{text:row.infName,col:2},{text:row.infPlat,col:7}
           ],COL_W);
@@ -6105,6 +6222,23 @@ async function exportarExcel(){
         }
         const r=ws.addRow([]); r.height=rh;
 
+        if(row.infFeeRow){
+          sc(r,1,'Influencers',{bg,fg:C.black,bold:true,sz:9,ha:'center'});
+          sc(r,2,'Fee de Gestión',{bg,fg:C.black,bold:true,sz:9,ha:'center'});
+          for(let c=3;c<=5;c++) sc(r,c,'',{bg,fg:C.black,sz:9});
+          sc(r,6,1,{bg,fg:C.black,bold:true,sz:9,ha:'center'});
+          sc(r,7,'',{bg:bgS,fg:C.black,sz:9});
+          sc(r,8,'',{bg:bgS,fg:C.black,sz:9});
+          sc(r,9,'',{bg,fg:C.black,sz:9});
+          sc(r,10,row.infFee,{bg,fg:C.black,sz:9,ha:'right',nfmt:'"$"#,##0'});
+          sc(r,11,row.infFee,{bg,fg:'FF5A5A5A',sz:9,ha:'right',nfmt:'"$"#,##0'});
+          for(let c=12;c<=14;c++) sc(r,c,'',{bg,fg:C.grayDark,sz:9,ha:'center'});
+          sc(r,15,row.infFeeNeto,{bg,fg:'FF1A3A6B',bold:true,sz:10,ha:'right',nfmt:'"$"#,##0'});
+          for(let c=1;c<=NCOLS;c++) border(r.getCell(c));
+          dataRowN++; idx++;
+          return;
+        }
+
         if(row.infDetailRow){
           sc(r,1,'Influencers',{bg,fg:C.black,bold:true,sz:9,ha:'center'});
           sc(r,2,row.infName,{bg,fg:C.black,bold:true,sz:9,ha:'center'});
@@ -6122,12 +6256,13 @@ async function exportarExcel(){
           sc(r,7,row.infPlat||'—',{bg:bgS,fg:C.black,sz:9,ha:'left',wrap:true});
           sc(r,8,row.infReach>0?row.infReach:'',{bg:bgS,fg:C.black,sz:9,ha:'right',nfmt:'#,##0'});
           sc(r,9,row.infImp>0?row.infImp:'',{bg:row.impModified?PATRO_BG:bg,fg:C.black,sz:9,ha:'right',nfmt:'#,##0',bold:!!row.impModified});
-          sc(r,10,'',{bg,fg:C.grayDark,sz:9,ha:'right'});
-          sc(r,11,'',{bg,fg:C.grayDark,sz:9,ha:'right'});
-          sc(r,12,'',{bg,fg:C.grayDark,sz:9,ha:'center'});
+          const hasInv=row.infInv!=null;
+          sc(r,10,hasInv?row.infInv:'',{bg,fg:C.black,sz:9,ha:'right',nfmt:'"$"#,##0'});
+          sc(r,11,hasInv?row.infInv:'',{bg,fg:'FF5A5A5A',sz:9,ha:'right',nfmt:'"$"#,##0'});
+          sc(r,12,hasInv&&row.s.dto>0?row.s.dto+' %':'',{bg,fg:row.s.dto>0?'FFCC6600':C.grayDark,sz:9,ha:'center'});
           sc(r,13,'',{bg,fg:C.grayDark,sz:9,ha:'center'});
           sc(r,14,'',{bg,fg:C.grayDark,sz:9,ha:'center'});
-          sc(r,15,'',{bg,fg:C.grayDark,sz:9,ha:'right'});
+          sc(r,15,hasInv?row.infInvNeto:'',{bg,fg:'FF1A3A6B',sz:9,ha:'right',nfmt:'"$"#,##0'});
           for(let c=1;c<=NCOLS;c++) border(r.getCell(c));
           dataRowN++; idx++;
           return;
@@ -6135,7 +6270,7 @@ async function exportarExcel(){
 
         if(row.infTotalRow){
           sc(r,1,'Influencers',{bg,fg:C.black,bold:true,sz:9,ha:'center'});
-          sc(r,2,'TOTAL INFLUENCERS',{bg,fg:'FF1A3A6B',bold:true,sz:10,ha:'center'});
+          sc(r,2,'TOTAL INVERSIÓN INFLUENCERS',{bg,fg:'FF1A3A6B',bold:true,sz:10,ha:'center'});
           sc(r,3,fmtMarca(row.f,row.s)||'A definir',{bg,fg:C.black,sz:9,ha:'center'});
           sc(r,4,_desc,{bg,fg:C.black,sz:9,ha:'left',italic:true,wrap:true});
           sc(ws.getRow(dataRowN),5,'',{bg,fg:C.black,sz:9,ha:'center',italic:true});
@@ -6482,6 +6617,9 @@ async function exportarPDF(){
   const rows=getRows();
   if(!rows.length){showToast('Sin formatos activos');return;}
   if(!validarObligatorios(rows)) return;
+  const infDet=await preguntarDetalleInfluencers(rows);
+  if(infDet===null) return;
+  EXPORT_INF_DETALLE=infDet;
 
   const btn=document.querySelector('[onclick="exportarPDF()"]');
   if(btn){btn.textContent='Generando…';btn.disabled=true;}
@@ -6542,7 +6680,19 @@ async function exportarPDF(){
       const medioPre=exportMedioForRow(row,sectionLabel);
 
       let cells;
-      if(row.infDetailRow){
+      if(row.infFeeRow){
+        cells=[
+          td('Influencers',{bg,bold:true,align:'center'}),
+          td('Fee de Gestión',{bg,bold:true,align:'center'}),
+          td('',{bg}),td('',{bg}),td('',{bg}),
+          td(1,{bg,bold:true,align:'center'}),
+          td('',{bg:bgS}),td('',{bg:bgS}),td('',{bg}),
+          td(money(row.infFee),{bg,fg:C.money,align:'right'}),
+          td('',{bg,align:'center'}),td('',{bg,align:'center'}),td('',{bg,align:'center'}),
+          td(money(row.infFeeNeto),{bg,fg:C.darkBlue,bold:true,align:'right',size:9}),
+        ];
+      } else if(row.infDetailRow){
+        const hasInv=row.infInv!=null;
         cells=[
           td('Influencers',{bg,bold:true,align:'center'}),
           td(esc(row.infName),{bg,bold:true,align:'center'}),
@@ -6554,17 +6704,17 @@ async function exportarPDF(){
           td(esc(row.infPlat||'—'),{bg:bgS,align:'left'}),
           td(row.infReach>0?f0(row.infReach):'',{bg:bgS,align:'right'}),
           td(row.infImp>0?f0(row.infImp):'',{bg,align:'right'}),
-          td('',{bg,align:'right'}),
+          td(hasInv?money(row.infInv):'',{bg,fg:C.money,align:'right'}),
+          td(hasInv&&row.s.dto>0?row.s.dto+' %':'',{bg,fg:C.dto,align:'center'}),
           td('',{bg,align:'center'}),
           td('',{bg,align:'center'}),
-          td('',{bg,align:'center'}),
-          td('',{bg,align:'right'}),
+          td(hasInv?money(row.infInvNeto):'',{bg,fg:C.darkBlue,align:'right'}),
         ];
       } else if(row.infTotalRow){
         const nInf=row.s.influencers.length;
         cells=[
           td('Influencers',{bg,bold:true,align:'center'}),
-          td('TOTAL INFLUENCERS',{bg,fg:C.darkBlue,bold:true,align:'center',size:9}),
+          td('TOTAL INVERSIÓN INFLUENCERS',{bg,fg:C.darkBlue,bold:true,align:'center',size:9}),
           td(esc(fmtMarca(row.f,row.s)||'A definir'),{bg,align:'center'}),
           td(esc(_desc),{bg,align:'left',italic:true}),
           td('',{bg,align:'center'}),
@@ -6628,7 +6778,7 @@ async function exportarPDF(){
       opts=opts||{};
       if(!catRows.length) return;
       if(!opts.skipHeader) sectionHeader(label,opts.headerStyle);
-      catRows.forEach(r=>dataRow(r,label));
+      expandInfExportRows(catRows,{detalle:EXPORT_INF_DETALLE}).forEach(r=>dataRow(r,label));
     }
     function pdfComercialAndLsPack(comercialRows,lsPackRows,radioRows){
       iterateComercialExportSections(comercialRows,{

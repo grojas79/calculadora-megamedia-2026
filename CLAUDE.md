@@ -31,6 +31,12 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
 - Influencers: cada influencer tiene Nombre (`name`) y Usuario (`user`, @handle o URL). En Excel y PDF el usuario va en la
   columna REFERENCIA como hipervínculo al perfil según la plataforma (`infProfileUrl`; la primera si son varias).
   Propuestas antiguas con el @handle en `name` se leen como usuario (`infUserRaw`/`infNameOnly`).
+- Inversión por influencer (`precio`) y Fee de Gestión del bloque (`s.feeGestion`, `s.feeVisible`): el total de
+  influencers = inversión + fee (`calcInfluencerTotals`). Fee visible → línea "Fee de Gestión" en Excel/PDF; no visible →
+  sin línea, incluido en el total y, con detalle, repartido en proporción a la inversión de cada influencer.
+- Al exportar Excel o PDF, `preguntarDetalleInfluencers` pregunta si va la inversión por influencer o solo métricas y
+  "TOTAL INVERSIÓN INFLUENCERS" (`EXPORT_INF_DETALLE`). `expandInfExportRows` arma esas filas (sin sumar a los totales);
+  la tabla de resultados de la app siempre muestra el detalle y el fee.
 - Cada influencer tiene además "¿Colaborativo con Mega?" (`colab`, sale en la plataforma: "Instagram · Colaborativo con Mega")
   y "¿Patrocinado?" (`patrocinado` + `impPatro`): las impresiones = alcance + patrocinadas (`infImpTotal`); el alcance no cambia.
 - Si a un formato RRSS se le suben las impresiones sobre la base (`isFmtImpModified`) o un influencer es patrocinado,
