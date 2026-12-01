@@ -2715,7 +2715,8 @@ function rowAlcParts(r){
   if(r.infDetailRow||!(r.alc>0)) return [];
   if(r.webPlat) return [{key:'web|'+r.webPlat,alc:r.alc}];
   if(r.radioStation) return r.radioEntry?radioEntryAlcParts(r.f,r.radioEntry):[{key:'radio|'+r.radioStation,alc:r.alc}];
-  if(!r.infTotalRow&&esTipoRRSS(r.f)) return rrssAlcParts(r.f,r.s);
+  if(r.infTotalRow) return infAlcParts(STATE[r.f.id]||r.s);
+  if(esTipoRRSS(r.f)) return rrssAlcParts(r.f,r.s);
   return [{key:'fmt|'+r.f.id,alc:r.alc}];
 }
 function pautaPlatsLabel(plats){
@@ -2747,6 +2748,7 @@ function calcPautaPlatsMetrics(f,s){
   };
 }
 function fmtAlcFromState(f,s){
+  if(f.infType==='influencer') return s.influencers?calcAlcSainsburyFromParts(infAlcParts(s)):0;
   if(f.radioType==='radio') return calcRadioFmtAlcPreview(f,s);
   if(s.pautaPlats&&s.pautaPlats.length){
     const m=calcPautaPlatsMetrics(f,s);
@@ -3624,9 +3626,8 @@ function infBaseInv(s){
 function infFee(s){return Math.max(0,+(s&&s.feeGestion)||0);}
 function infFeeVisible(s){return !(s&&s.feeVisible===false);}
 function infSummaryHtml(s){
-  const sumReach=s.influencers.reduce((a,x)=>a+(+x.reach||0),0);
   const base=infBaseInv(s), fee=infFee(s);
-  return '<span>Total alcance: <strong>'+f0(sumReach)+'</strong> usuarios</span>'
+  return '<span>Total alcance: <strong>'+f0(calcAlcSainsburyFromParts(infAlcParts(s)))+'</strong> usuarios</span>'
     +'<span>Inversión influencers: <strong>$'+f0(base)+'</strong></span>'
     +(fee>0?'<span>Fee de Gestión: <strong>$'+f0(fee)+'</strong>'+(infFeeVisible(s)?'':' (no visible)')+'</span>'
       +'<span>Total: <strong>$'+f0(base+fee)+'</strong></span>':'');
@@ -3653,14 +3654,44 @@ function setInfFeeVisible(id,val){
 // Impresiones de un influencer: su alcance más las impresiones patrocinadas negociadas (si es patrocinado)
 function infImpPatro(x){return x&&x.patrocinado?(+x.impPatro||0):0;}
 function infImpTotal(x){return (+x.reach||0)+infImpPatro(x);}
+// Alcance de Influencers con el mismo Sainsbury en dos niveles que RRSS:
+// cada influencer aporta su alcance (manual) y, si es patrocinado, el de sus impresiones patrocinadas (÷ 1,2).
+// Nivel 1: dentro de cada cuenta (mismo usuario/nombre y plataforma). Nivel 2: entre cuentas y con el resto de la campaña.
+// Sin seguidores de la cuenta, el universo es el digital (U_SAINSBURY).
+function infCuentaKey(x){
+  return 'inf|'+normPauta(infUserRaw(x)||infNameOnly(x)||'sin nombre')+'|'+normPauta(x.plat||'');
+}
+function infPiezaParts(x){
+  const key=infCuentaKey(x), out=[];
+  const r=Math.round(+x.reach||0), p=Math.round(infImpPatro(x)/RRSS_FREQ);
+  if(r>0) out.push({key,alc:r});
+  if(p>0) out.push({key,alc:p});
+  return out;
+}
+function infPiezaAlc(x){return calcAlcSainsburyFromParts(infPiezaParts(x));}
+function infAlcParts(s){return (s&&s.influencers||[]).flatMap(infPiezaParts);}
+// Inverso de infPiezaAlc para importar: con el alcance de la fila y sus impresiones, el alcance orgánico
+function infReachDesdeAlcImp(alc,imp){
+  if(!(imp>alc)) return alc;
+  let lo=0,hi=imp;
+  for(let i=0;i<50;i++){
+    const mid=(lo+hi)/2;
+    const a=calcAlcSainsburyFromParts(infPiezaParts({reach:mid,patrocinado:true,impPatro:imp-mid}));
+    if(a<alc) lo=mid; else hi=mid;
+  }
+  // El alcance del Excel viene redondeado: si el resultado queda a pocas unidades de una centena, se ajusta a ella
+  const r=Math.round((lo+hi)/2), c=Math.round(r/100)*100;
+  return Math.abs(r-c)<=20?c:r;
+}
 function calcInfluencerTotals(s){
   const sumReach=s.influencers.reduce((a,x)=>a+(+x.reach||0),0);
+  const alc=calcAlcSainsburyFromParts(infAlcParts(s));
   const sumImp=s.influencers.reduce((a,x)=>a+infImpTotal(x),0);
   const sumPrecio=s.influencers.reduce((a,x)=>a+(+x.precio||0),0);
   const base=infBaseInv(s), fee=infFee(s);
   const bruto=base+fee;
   const {neto,desc}=netoDesdeBruto(bruto,s.dto||0);
-  return{sumReach,sumImp,sumPrecio,base,fee,bruto,desc,neto};
+  return{sumReach,alc,sumImp,sumPrecio,base,fee,bruto,desc,neto};
 }
 function infYesNo(id,idx,field,val,label){
   const btn=(v,txt)=>'<button type="button" class="'+(!!val===v?'on':'')+'" aria-pressed="'+(!!val===v)+'"'
@@ -4679,14 +4710,14 @@ function getRows(){
           infIdx,infName:nm,infPlat:infDisplayPlat(inf),
           infUser:infNameOnly(inf)?infUserLabel(inf):'',infUrl:infProfileUrl(inf),
           infQty:Math.max(0,Math.round(+inf.qty||0)),
-          infReach:reach,infImp:infImpTotal(inf),infDetailRow:true,
+          infReach:reach,infAlc:infPiezaAlc(inf),infImp:infImpTotal(inf),infDetailRow:true,
           impModified:infImpPatro(inf)>0
         });
       });
       out.push({
         f,s,
         bruto:tot.bruto,desc:tot.desc,neto:tot.neto,
-        imp:tot.sumImp,alc:tot.sumReach,cpm:0,
+        imp:tot.sumImp,alc:tot.alc,cpm:0,
         infTotalRow:true,infName:'TOTAL INFLUENCERS',
         impModified:tot.sumImp>tot.sumReach
       });
@@ -4928,7 +4959,7 @@ function render(){
         <td class="num">—</td>
         <td class="num" style="color:var(--tx3)">${r.infInvNeto>0?fM(r.infInvNeto):'—'}</td>
         <td class="num${r.impModified?' patro':''}">${r.infImp>0?f0(r.infImp):'—'}</td>
-        <td class="num">${r.infReach>0?f0(r.infReach):'—'}</td>
+        <td class="num">${r.infAlc>0?f0(r.infAlc):'—'}</td>
         <td class="num">—</td>
         <td class="num">—</td>
         <td class="num">—</td>
@@ -5265,6 +5296,15 @@ function parkSessionDraftIfAny(){
   }catch(e){return false;}
 }
 
+// Resumen del bloque Influencers de una propuesta (para el reporte del equipo)
+function infResumenFromState(st){
+  const f=allFmts().find(x=>x.infType==='influencer');
+  const s=st&&f&&st[f.id];
+  if(!s||!s.active||!Array.isArray(s.influencers)||!s.influencers.length) return {infInv:0,nInfluencers:0,influencers:''};
+  const tot=calcInfluencerTotals(s);
+  const nombres=[...new Set(s.influencers.map(x=>infNameOnly(x)||infUserLabel(x)).filter(Boolean))];
+  return {infInv:Math.round(tot.neto),nInfluencers:s.influencers.length,influencers:nombres.join(', ').slice(0,300)};
+}
 function teamRecordFromCurrent(id){
   const rows=getRows();
   const totals=calcCampaignTotals(rows);
@@ -5282,7 +5322,8 @@ function teamRecordFromCurrent(id){
     fecha:new Date().toLocaleDateString('es-CL'),
     fechaISO:new Date().toISOString(),
     formatos:formatos.slice(0,400),
-    nFormatos:rows.filter(r=>!r.infTotalRow).length
+    nFormatos:rows.filter(r=>!r.infTotalRow).length,
+    ...infResumenFromState(STATE)
   };
 }
 function readLocalTeamStore(){
@@ -5317,7 +5358,8 @@ function teamRecordFromHist(h){
     fecha:h.fecha||'',
     fechaISO,
     formatos:h.formatos||'',
-    nFormatos:+h.nFormatos||0
+    nFormatos:+h.nFormatos||0,
+    ...(h.state?infResumenFromState(h.state):{})
   };
 }
 function pushLocalHistToTeam(){
@@ -5530,6 +5572,29 @@ function filtrarPropuestasPorPeriodo(list,from,to){
   });
 }
 
+// Ejecutivos con acceso solo a Influencers (ej. Antonia Miranda): el reporte trae sus propuestas completas
+// y, de las de otros, solo el ítem Influencers (inversión, cantidad y nombres de influencers).
+function reporteSoloInfluencers(){
+  const c=ejecCatsPermitidas();
+  return !!(c&&c.length===1&&c[0]==='influencers');
+}
+function propuestaTieneInfluencers(p){
+  return (+p.infInv||0)>0||(+p.nInfluencers||0)>0||/influencer/i.test(String(p.formatos||''));
+}
+function filtrarReporteInfluencers(list){
+  return list
+    .filter(p=>p.ejecutivo===CURRENT_EJEC||propuestaTieneInfluencers(p))
+    .map(p=>{
+      if(p.ejecutivo===CURRENT_EJEC) return p;
+      const sinDato=p.infInv==null;
+      return Object.assign({},p,{
+        tFinal:sinDato?null:(+p.infInv||0),
+        dtoG:null,
+        nFormatos:+p.nInfluencers||'',
+        formatos:'Influencers'+(p.influencers?': '+p.influencers:'')+(sinDato?' (inversión sin dato: propuesta guardada antes del registro por ítem)':'')
+      });
+    });
+}
 async function exportarReporteEquipo(){
   if(!requireLogin()) return;
   if(!(await ensureExcelJS())) return;
@@ -5545,16 +5610,21 @@ async function exportarReporteEquipo(){
       return;
     }
     const {from,to}=getReporteRango();
-    const list=filtrarPropuestasPorPeriodo(all,from,to);
+    const soloInf=reporteSoloInfluencers();
+    const list=(soloInf?filtrarReporteInfluencers:(x=>x))(filtrarPropuestasPorPeriodo(all,from,to));
     const periodoTxt=labelReportePeriodo(from,to);
     if(!list.length){showToast('No hay propuestas en '+periodoTxt);return;}
     const C={blue:'FF69AEEC',white:'FFFFFFFF',black:'FF1A1A2E',grayLight:'FFF2F4F7',grayDark:'FF8496AF',sub1:'FFE8F4FB',orange:'FFE67E22',green:'FF1A8F3C'};
     const wb=new ExcelJS.Workbook();
     wb.creator='Megamedia Digital';
     const ws=wb.addWorksheet('Propuestas equipo',{views:[{state:'frozen',ySplit:4,showGridLines:false}]});
-    const headers=['Fecha','Ejecutivo','Cliente','Campaña','Objetivo','Semanas','Moneda','Inversión final (CLP)','Dto %','N° formatos','Formatos'];
+    const headers=soloInf
+      ?['Fecha','Ejecutivo','Cliente','Campaña','Objetivo','Semanas','Moneda','Inversión (CLP)','Dto %','N° ítems','Formatos / Influencers']
+      :['Fecha','Ejecutivo','Cliente','Campaña','Objetivo','Semanas','Moneda','Inversión final (CLP)','Dto %','N° formatos','Formatos'];
     ws.columns=[{width:16},{width:22},{width:24},{width:28},{width:22},{width:12},{width:12},{width:22},{width:12},{width:14},{width:48}];
-    const title=ws.addRow(['Reporte de propuestas — equipo comercial Megamedia Digital']);
+    const title=ws.addRow([soloInf
+      ?'Reporte de propuestas — Influencers (propias completas; de otros, solo el ítem Influencers)'
+      :'Reporte de propuestas — equipo comercial Megamedia Digital']);
     title.height=22;
     ws.mergeCells(1,1,1,11);
     const tcell=title.getCell(1);
@@ -5575,7 +5645,7 @@ async function exportarReporteEquipo(){
       cell.alignment={vertical:'middle',wrapText:true};
     });
     list.forEach((p,i)=>{
-      const clp=Math.round(+p.tFinal||0);
+      const clp=p.tFinal==null?'s/d':Math.round(+p.tFinal||0);
       const r=ws.addRow([
         p.fecha||'',
         p.ejecutivo||'—',
@@ -5585,7 +5655,7 @@ async function exportarReporteEquipo(){
         +p.semanas||'',
         p.moneda||'CLP',
         clp,
-        Math.round((+p.dtoG||0)*100)/100,
+        p.dtoG==null?'':Math.round((+p.dtoG||0)*100)/100,
         +p.nFormatos||'',
         p.formatos||''
       ]);
@@ -5600,7 +5670,7 @@ async function exportarReporteEquipo(){
       r.getCell(9).numFmt='0.00"%"';
     });
     const tot=list.reduce((a,p)=>a+(+p.tFinal||0),0);
-    const totRow=ws.addRow(['','TOTAL EQUIPO','','','','','',Math.round(tot),'','','']);
+    const totRow=ws.addRow(['',soloInf?'TOTAL':'TOTAL EQUIPO','','','','','',Math.round(tot),'','','']);
     totRow.eachCell(cell=>{
       cell.font={name:'Arial',bold:true,size:10,color:{argb:C.white}};
       cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:C.blue}};
@@ -6312,7 +6382,7 @@ async function exportarExcel(){
            }}
           sc(r,6,row.infQty,{bg,fg:C.black,bold:true,sz:9,ha:'center'});
           sc(r,7,row.infPlat||'—',{bg:bgS,fg:C.black,sz:9,ha:'left',wrap:true});
-          sc(r,8,row.infReach>0?row.infReach:'',{bg:bgS,fg:C.black,sz:9,ha:'right',nfmt:'#,##0'});
+          sc(r,8,row.infAlc>0?row.infAlc:'',{bg:bgS,fg:C.black,sz:9,ha:'right',nfmt:'#,##0'});
           sc(r,9,row.infImp>0?row.infImp:'',{bg:row.impModified?PATRO_BG:bg,fg:C.black,sz:9,ha:'right',nfmt:'#,##0',bold:!!row.impModified});
           const hasInv=row.infInv!=null;
           sc(r,10,hasInv?row.infInv:'',{bg,fg:C.black,sz:9,ha:'right',nfmt:'"$"#,##0'});
@@ -6760,7 +6830,7 @@ async function exportarPDF(){
             return !u?'':(row.infUrl?`<a href="${esc(row.infUrl)}" style="color:${C.lightBlue};text-decoration:underline">${esc(u)}</a>`:esc(u));})(),{bg,align:'center'}),
           td(row.infQty,{bg,bold:true,align:'center'}),
           td(esc(row.infPlat||'—'),{bg:bgS,align:'left'}),
-          td(row.infReach>0?f0(row.infReach):'',{bg:bgS,align:'right'}),
+          td(row.infAlc>0?f0(row.infAlc):'',{bg:bgS,align:'right'}),
           td(row.infImp>0?f0(row.infImp):'',{bg,align:'right'}),
           td(hasInv?money(row.infInv):'',{bg,fg:C.money,align:'right'}),
           td(hasInv&&row.s.dto>0?row.s.dto+' %':'',{bg,fg:C.dto,align:'center'}),
@@ -7911,7 +7981,8 @@ function addPautaInfluencerRow(result,cells,map){
   const formato=INF_FORMATOS.find(fm=>parts.some(x=>normPauta(x)===normPauta(fm)))||'';
   const colab=parts.some(x=>/^colaborativo/.test(normPauta(x)));
   const imp=num('alc');
-  const reach=(map.alcNeto!=null&&map.alcNeto!==map.alc?num('alcNeto'):0)||imp;
+  const alcFila=(map.alcNeto!=null&&map.alcNeto!==map.alc?num('alcNeto'):0)||imp;
+  const reach=infReachDesdeAlcImp(alcFila,imp);
   const ref=pautaCellAt(cells,map.ref);
   const refUser=/^@|^https?:\/\//i.test(ref)?ref:'';
   const esUser=/^@/.test(tipo);

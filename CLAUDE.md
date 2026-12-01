@@ -25,6 +25,9 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
   categorías (ej. Antonia Miranda, Ejecutiva Influencers: solo `influencers`). Con acceso limitado se ocultan los
   otros grupos, la búsqueda, "Importar Pauta editorial" y "Crear OT WEB" (`.full-access-only`), y se desactivan
   los formatos de otras categorías (`limpiarFmtsNoPermitidos`).
+- Reporte del equipo con acceso solo a Influencers (`reporteSoloInfluencers`): sus propuestas completas y, de las de otros,
+  solo el ítem Influencers (`filtrarReporteInfluencers`). Cada registro del equipo guarda `infInv`, `nInfluencers` e
+  `influencers` (`infResumenFromState`); los registros antiguos sin ese dato salen con inversión "s/d".
 
 ## Patrocinio (marca interna)
 
@@ -45,7 +48,11 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
   la tabla de resultados de la app siempre muestra el detalle y el fee.
 - Cada influencer tiene además "¿Colaborativo con Mega?" (`colab`, sale en la plataforma: "Instagram · Colaborativo con Mega"),
   solo en plataformas que permiten colaborativo (`INF_COLAB_PLATS`, hoy solo Instagram; en combinadas: "… en Instagram"),
-  y "¿Patrocinado?" (`patrocinado` + `impPatro`): las impresiones = alcance + patrocinadas (`infImpTotal`); el alcance no cambia.
+  y "¿Patrocinado?" (`patrocinado` + `impPatro`): las impresiones = alcance + patrocinadas (`infImpTotal`).
+- Alcance de Influencers = mismo Sainsbury en dos niveles que RRSS (`infAlcParts`): cada influencer aporta su alcance manual
+  y sus impresiones patrocinadas ÷ 1,2; nivel 1 por cuenta (usuario/nombre + plataforma, `infCuentaKey`, universo digital al no
+  haber seguidores) y nivel 2 entre cuentas y con la campaña (`rowAlcParts`). En Excel/PDF la fila del influencer muestra su
+  alcance con lo patrocinado (`infPiezaAlc`); al importar se recupera el orgánico con `infReachDesdeAlcImp`.
 - Si a un formato RRSS se le suben las impresiones sobre la base (`isFmtImpModified`) o un influencer es patrocinado,
   `row.impModified` marca la fila: en la tabla de resultados (`td.patro`) y en el Excel (negrita + amarillo claro `PATRO_BG`)
   alcance/impresiones quedan destacados, sin texto explicativo (es interno, no para el cliente).
