@@ -1931,7 +1931,7 @@ function initFmtState(f){
   const base={active:false,qty:1,dto:0,dtoControl:'pct',finalOverride:null,precio,imp,descCustom:null,nameOverride:null,radio:r,progNombre:'',rostroNombre:'',costoProd:0};
   if(isRadio) base.radioEntries=[newRadioEntry(f,RADIO_DEFAULT)];
   if(f.infType==='influencer'){
-    base.influencers=[{name:'',plat:'Instagram',reach:0,precio:0,patrocinado:false,impPatro:0,colab:false}];
+    base.influencers=[{name:'',user:'',plat:'Instagram',reach:0,precio:0,patrocinado:false,impPatro:0,colab:false}];
     base.paqueteMode=false;base.paqueteTotal=0;
   }
   if(esTipoWeb(f)) base.webPlats=[newWebPlatEntry(f,WEB_PLAT_DEFAULT)];
@@ -3614,13 +3614,44 @@ function setInfluencerFlag(id,idx,field,val){
 function infDisplayPlat(inf){
   return (inf.plat||'')+(inf.colab?' · Colaborativo con Mega':'');
 }
+// Usuario del influencer (@handle o URL). Propuestas antiguas guardaban el @handle en "name".
+function infUserRaw(inf){
+  const u=String(inf&&inf.user||'').trim();
+  if(u) return u;
+  const n=String(inf&&inf.name||'').trim();
+  return /^@/.test(n)?n:'';
+}
+function infNameOnly(inf){
+  const n=String(inf&&inf.name||'').trim();
+  return (!String(inf&&inf.user||'').trim()&&/^@/.test(n))?'':n;
+}
+function infUserLabel(inf){
+  const raw=infUserRaw(inf);
+  if(!raw) return '';
+  if(/^https?:\/\//i.test(raw)) return raw;
+  const h=raw.replace(/^@+/,'').replace(/\s+/g,'');
+  return h?'@'+h:'';
+}
+// Link directo al perfil según la plataforma (la primera si son varias: Excel admite un link por celda)
+function infProfileUrl(inf){
+  const raw=infUserRaw(inf);
+  if(!raw) return '';
+  if(/^https?:\/\//i.test(raw)) return raw;
+  const h=raw.replace(/^@+/,'').replace(/\s+/g,'');
+  if(!h) return '';
+  const p=String(inf.plat||'').toLowerCase().split('+')[0].trim();
+  if(p.startsWith('tiktok')) return 'https://www.tiktok.com/@'+encodeURIComponent(h);
+  if(p.startsWith('youtube')) return 'https://www.youtube.com/@'+encodeURIComponent(h);
+  return 'https://www.instagram.com/'+encodeURIComponent(h)+'/';
+}
 function displayInfluencer(s){
   if(!s||!s.influencers||!s.influencers.length) return '';
   const parts = s.influencers
-    .filter(x=>(x.name||'').trim()||(+x.reach||0)>0||(+x.precio||0)>0)
+    .filter(x=>(x.name||'').trim()||infUserRaw(x)||(+x.reach||0)>0||(+x.precio||0)>0)
     .map(x=>{
-      const nm=(x.name||'').trim()||'(sin nombre)';
-      return nm+(x.plat?' ('+infDisplayPlat(x)+')':'');
+      const nm=infNameOnly(x), us=infUserLabel(x);
+      const who=nm&&us?nm+' '+us:(nm||us||'(sin nombre)');
+      return who+(x.plat?' ('+infDisplayPlat(x)+')':'');
     });
   return parts.join(' · ');
 }
@@ -3629,7 +3660,7 @@ function renderInfluencerGrid(f, s){
   if(!s.influencers||!s.influencers.length){
     // Migración de propuestas guardadas antes de la nueva estructura
     const legacyReach=+s.imp||0, legacyPrecio=+s.precio||0;
-    s.influencers=[{name:'',plat:'Instagram',reach:legacyReach,precio:legacyPrecio,patrocinado:false,impPatro:0,colab:false}];
+    s.influencers=[{name:'',user:'',plat:'Instagram',reach:legacyReach,precio:legacyPrecio,patrocinado:false,impPatro:0,colab:false}];
     if(s.paqueteMode==null) s.paqueteMode=false;
     if(s.paqueteTotal==null) s.paqueteTotal=0;
   }
@@ -3643,9 +3674,12 @@ function renderInfluencerGrid(f, s){
           : '')
       +'</div>'
       +'<div class="inf-card-grid">'
-        +'<div class="full"><label>Nombre / Handle</label>'
-          +'<input type="text" value="'+escHtml(inf.name||'')+'" placeholder="Ej: @nombre"'
+        +'<div><label>Nombre</label>'
+          +'<input type="text" value="'+escHtml(infNameOnly(inf))+'" placeholder="Ej: Karen Doggenweiler"'
           +' oninput="updInfluencerField(\''+id+'\','+idx+',\'name\',this.value)"/></div>'
+        +'<div><label>Usuario</label>'
+          +'<input type="text" value="'+escHtml(infUserRaw(inf))+'" placeholder="Ej: @karendtv"'
+          +' oninput="updInfluencerField(\''+id+'\','+idx+',\'user\',this.value)"/></div>'
         +'<div><label>Plataforma</label>'
           +'<select onchange="updInfluencerField(\''+id+'\','+idx+',\'plat\',this.value)">'+platOpts+'</select></div>'
         +'<div><label>Alcance (manual)</label>'
@@ -3703,7 +3737,7 @@ function renderInfluencerGrid(f, s){
 }
 function addInfluencer(id){
   const s=STATE[id]; if(!s||!s.influencers) return;
-  s.influencers.push({name:'',plat:'Instagram',reach:0,precio:0,patrocinado:false,impPatro:0,colab:false});
+  s.influencers.push({name:'',user:'',plat:'Instagram',reach:0,precio:0,patrocinado:false,impPatro:0,colab:false});
   rerenderInfluencer(id);
 }
 function removeInfluencer(id, idx){
@@ -3713,6 +3747,11 @@ function removeInfluencer(id, idx){
 }
 function updInfluencerField(id, idx, field, value){
   const s=STATE[id]; if(!s||!s.influencers||!s.influencers[idx]) return;
+  // Primer cambio en una propuesta antigua: separar el @handle guardado en "name"
+  const cur=s.influencers[idx];
+  if((field==='name'||field==='user')&&cur.user==null&&/^@/.test(String(cur.name||'').trim())){
+    cur.user=String(cur.name).trim(); cur.name='';
+  }
   s.influencers[idx][field]=value;
   recalcInfluencers(id);
   const patroTot=document.querySelector('#inf_card_'+id+'_'+idx+' .inf-patro-tot strong');
@@ -4478,11 +4517,12 @@ function getRows(){
       const tot=calcInfluencerTotals(s);
       s.influencers.forEach((inf,infIdx)=>{
         const reach=+inf.reach||0;
-        const nm=(inf.name||'').trim()||'(sin nombre)';
+        const nm=infNameOnly(inf)||infUserLabel(inf)||'(sin nombre)';
         out.push({
           f,s:{...s,qty:1},
           bruto:0,desc:0,neto:0,imp:0,alc:0,cpm:0,
           infIdx,infName:nm,infPlat:infDisplayPlat(inf),
+          infUser:infNameOnly(inf)?infUserLabel(inf):'',infUrl:infProfileUrl(inf),
           infReach:reach,infImp:infImpTotal(inf),infDetailRow:true,
           impModified:infImpPatro(inf)>0
         });
@@ -4709,7 +4749,7 @@ function render(){
     catRows.forEach(r=>{
       if(r.infDetailRow){
         tbody+=`<tr>
-        <td><strong>${escHtml(r.infName)}</strong></td>
+        <td><strong>${escHtml(r.infName)}</strong>${r.infUser?`<div style="font-size:9.5px;margin-top:2px">${r.infUrl?`<a href="${escHtml(r.infUrl)}" target="_blank" rel="noopener" style="color:var(--cy)">${escHtml(r.infUser)}</a>`:escHtml(r.infUser)}</div>`:''}</td>
         <td style="font-size:10px">${escHtml(r.infPlat||'—')}</td>
         <td class="desc-cell" style="color:var(--tx3);font-size:10px">—</td>
         <td>Precio fijo</td>
@@ -6070,7 +6110,14 @@ async function exportarExcel(){
           sc(r,2,row.infName,{bg,fg:C.black,bold:true,sz:9,ha:'center'});
           sc(r,3,fmtMarca(row.f,row.s)||'A definir',{bg,fg:C.black,sz:9,ha:'center'});
           sc(r,4,'',{bg,fg:C.grayDark,sz:9,ha:'left',italic:true});
-          sc(ws.getRow(dataRowN),5,'',{bg,fg:C.black,sz:9,ha:'center',italic:true});
+          {const uLabel=row.infUser||(row.infUrl?row.infName:'');
+           const uCell=sc(ws.getRow(dataRowN),5,'',{bg,fg:C.black,sz:9,ha:'center'});
+           if(uLabel){
+             uCell.value=row.infUrl?{text:uLabel,hyperlink:row.infUrl}:uLabel;
+             uCell.font=row.infUrl
+               ?{name:'Arial',color:{argb:C.lightBlue},size:9,underline:true}
+               :{name:'Arial',color:{argb:C.black},size:9};
+           }}
           sc(r,6,1,{bg,fg:C.black,bold:true,sz:9,ha:'center'});
           sc(r,7,row.infPlat||'—',{bg:bgS,fg:C.black,sz:9,ha:'left',wrap:true});
           sc(r,8,row.infReach>0?row.infReach:'',{bg:bgS,fg:C.black,sz:9,ha:'right',nfmt:'#,##0'});
@@ -6501,7 +6548,8 @@ async function exportarPDF(){
           td(esc(row.infName),{bg,bold:true,align:'center'}),
           td(esc(fmtMarca(row.f,row.s)||'A definir'),{bg,align:'center'}),
           td('',{bg}),
-          td('',{bg,align:'center'}),
+          td((()=>{const u=row.infUser||(row.infUrl?row.infName:'');
+            return !u?'':(row.infUrl?`<a href="${esc(row.infUrl)}" style="color:${C.lightBlue};text-decoration:underline">${esc(u)}</a>`:esc(u));})(),{bg,align:'center'}),
           td(1,{bg,bold:true,align:'center'}),
           td(esc(row.infPlat||'—'),{bg:bgS,align:'left'}),
           td(row.infReach>0?f0(row.infReach):'',{bg:bgS,align:'right'}),

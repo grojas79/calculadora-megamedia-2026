@@ -28,7 +28,10 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
 
 ## Patrocinio (marca interna)
 
-- Influencers: cada influencer tiene "¿Colaborativo con Mega?" (`colab`, sale en la plataforma: "Instagram · Colaborativo con Mega")
+- Influencers: cada influencer tiene Nombre (`name`) y Usuario (`user`, @handle o URL). En Excel y PDF el usuario va en la
+  columna REFERENCIA como hipervínculo al perfil según la plataforma (`infProfileUrl`; la primera si son varias).
+  Propuestas antiguas con el @handle en `name` se leen como usuario (`infUserRaw`/`infNameOnly`).
+- Cada influencer tiene además "¿Colaborativo con Mega?" (`colab`, sale en la plataforma: "Instagram · Colaborativo con Mega")
   y "¿Patrocinado?" (`patrocinado` + `impPatro`): las impresiones = alcance + patrocinadas (`infImpTotal`); el alcance no cambia.
 - Si a un formato RRSS se le suben las impresiones sobre la base (`isFmtImpModified`) o un influencer es patrocinado,
   `row.impModified` marca la fila: en la tabla de resultados (`td.patro`) y en el Excel (negrita + amarillo claro `PATRO_BG`)
