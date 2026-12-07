@@ -36,6 +36,9 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
   Propuestas antiguas con el @handle en `name` se leen como usuario (`infUserRaw`/`infNameOnly`).
 - Formato por influencer (`formato`: Reel, Story, Post o Live, `INF_FORMATOS`), al lado de la plataforma; sale en la
   plataforma detalle con `infDisplayPlat` ("Instagram · Reel · Colaborativo con Mega").
+- Descripción por influencer (`desc`, opcional): sale en TEMÁTICA / DESCRIPCIÓN de su fila (tabla, Excel, PDF). La
+  descripción general del bloque es la del formato (`descCustom`) y sale en la fila TOTAL; al importar se recuperan las dos
+  (`infDescGeneral`). La plantilla trae la columna DESCRIPCIÓN (opcional).
 - Cada tarjeta de influencer tiene "Duplicar" (`duplicarInfluencer`): copia todos sus datos justo debajo para cambiar
   formato/plataforma o poner otro influencer.
 - Cantidad por influencer (`qty`, a mano) es obligatoria: `validarObligatorios` no deja exportar sin ella y lleva al campo

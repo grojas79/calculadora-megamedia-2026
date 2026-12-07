@@ -270,6 +270,9 @@ input::-moz-placeholder,textarea::-moz-placeholder{color:var(--ph);opacity:1;fon
 .inf-card-dup:hover{border-color:var(--gr);background:rgba(0,200,150,.1)}
 .inf-card-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .inf-card-grid .full{grid-column:1/-1}
+.inf-card-grid textarea{width:100%;background:var(--dk3);border:1px solid var(--bd2);border-radius:var(--r3);
+  padding:5px 7px;color:var(--tx);font-size:12px;outline:none;font-family:inherit;resize:vertical;min-height:44px}
+.inf-card-grid textarea:focus{border-color:var(--gr)}
 .inf-card-grid .inf-tri{grid-column:1/-1;display:grid;grid-template-columns:1.5fr 1fr .7fr;gap:7px}
 .inf-card-grid label{font-size:10px;color:var(--tx2);margin-bottom:3px;display:block}
 .inf-card-grid input,.inf-card-grid select{width:100%;background:var(--dk3);border:1px solid var(--bd2);
@@ -3847,6 +3850,9 @@ function renderInfluencerGrid(f, s){
               +'<div class="inf-patro-tot" style="font-size:10px;color:var(--tx3);margin-top:4px">Total impresiones: <strong>'+f0(infImpTotal(inf))+'</strong> (alcance × cantidad + patrocinadas)</div>'
             : '')
         +'</div>'
+        +'<div class="full"><label for="infdesc_'+id+'_'+idx+'">Descripción de lo que realizará <span style="color:var(--tx3);font-weight:400">(opcional)</span></label>'
+          +'<textarea id="infdesc_'+id+'_'+idx+'" rows="2" placeholder="Ej: 1 Reel mostrando el producto en su rutina + 2 Stories con link. Si se deja vacía, vale la descripción general del bloque."'
+          +' oninput="updInfluencerField(\''+id+'\','+idx+',\'desc\',this.value)">'+escHtml(inf.desc||'')+'</textarea></div>'
         +(!s.paqueteMode
           ? '<div class="full"><label>Inversión del influencer (CLP)</label>'
             +'<input type="text" data-m="1" value="'+fmtMiles(+inf.precio||0)+'"'
@@ -4738,6 +4744,7 @@ function getRows(){
           infIdx,infName:nm,infPlat:infDisplayPlat(inf),
           infUser:infNameOnly(inf)?infUserLabel(inf):'',infUrl:infProfileUrl(inf),
           infQty:Math.max(0,Math.round(+inf.qty||0)),
+          infDesc:String(inf.desc||'').trim(),
           infSeguidores:infSeguidores(inf),
           infReach:reach,infAlc:infPiezaAlc(inf),infImp:infImpTotal(inf),infDetailRow:true,
           impModified:infImpPatro(inf)>0
@@ -4981,7 +4988,7 @@ function render(){
         tbody+=`<tr>
         <td><strong>${escHtml(r.infName)}</strong>${r.infUser?`<div style="font-size:9.5px;margin-top:2px">${r.infUrl?`<a href="${escHtml(r.infUrl)}" target="_blank" rel="noopener" style="color:var(--cy)">${escHtml(r.infUser)}</a>`:escHtml(r.infUser)}</div>`:''}</td>
         <td style="font-size:10px">${escHtml(r.infPlat||'—')}</td>
-        <td class="desc-cell" style="color:var(--tx3);font-size:10px">—</td>
+        <td class="desc-cell"${r.infDesc?'':' style="color:var(--tx3);font-size:10px"'}>${r.infDesc?escHtml(r.infDesc):'—'}</td>
         <td>Precio fijo</td>
         <td class="num">${r.infInv>0?fM(r.infInv):'—'}</td>
         <td class="num">${r.infQty>0?r.infQty:'<span style="color:#ff5a5a">Falta</span>'}</td>
@@ -6366,7 +6373,7 @@ async function exportarExcel(){
           rh=15;
         } else if(row.infDetailRow){
           rh=excelDataRowHeight([
-            {text:'Influencers',col:1},{text:row.infName,col:2},{text:row.infPlat,col:7}
+            {text:'Influencers',col:1},{text:row.infName,col:2},{text:row.infDesc||'',col:4},{text:row.infPlat,col:7}
           ],COL_W);
         } else if(row.infTotalRow){
           rh=excelDataRowHeight([
@@ -6405,7 +6412,7 @@ async function exportarExcel(){
           sc(r,1,'Influencers',{bg,fg:C.black,bold:true,sz:9,ha:'center'});
           sc(r,2,row.infName,{bg,fg:C.black,bold:true,sz:9,ha:'center'});
           sc(r,3,fmtMarca(row.f,row.s)||'A definir',{bg,fg:C.black,sz:9,ha:'center'});
-          sc(r,4,'',{bg,fg:C.grayDark,sz:9,ha:'left',italic:true});
+          sc(r,4,row.infDesc||'',{bg,fg:C.black,sz:9,ha:'left',italic:true,wrap:true});
           {const uLabel=row.infUser||(row.infUrl?row.infName:'');
            const uCell=sc(ws.getRow(dataRowN),5,'',{bg,fg:C.black,sz:9,ha:'center'});
            if(uLabel){
@@ -6861,7 +6868,7 @@ async function exportarPDF(){
           td('Influencers',{bg,bold:true,align:'center'}),
           td(esc(row.infName),{bg,bold:true,align:'center'}),
           td(esc(fmtMarca(row.f,row.s)||'A definir'),{bg,align:'center'}),
-          td('',{bg}),
+          td(esc(row.infDesc||''),{bg,align:'left',italic:true}),
           td((()=>{const u=row.infUser||(row.infUrl?row.infName:'');
             return !u?'':(row.infUrl?`<a href="${esc(row.infUrl)}" style="color:${C.lightBlue};text-decoration:underline">${esc(u)}</a>`:esc(u));})(),{bg,align:'center'}),
           td(row.infQty,{bg,bold:true,align:'center'}),
@@ -8021,7 +8028,11 @@ function addPautaInfluencerRow(result,cells,map){
   const n=normPauta(tipo);
   const valor=num('invBruta')||num('precioUnit')||num('cpm')||num('invNeta');
   if(/^fee/.test(n)){ result.infFee=(result.infFee||0)+valor; return; }
-  if(/^total/.test(n)){ result.infTotal=num('invBruta')||num('invNeta')||valor; return; }
+  if(/^total/.test(n)){
+    result.infTotal=num('invBruta')||num('invNeta')||valor;
+    result.infDescGeneral=pautaCellAt(cells,map.tematica); // descripción general del bloque
+    return;
+  }
   const parts=pautaCellAt(cells,map.platDetail!=null?map.platDetail:map.plat).split('·').map(x=>x.trim()).filter(Boolean);
   const plat=INF_PLATAFORMAS.find(x=>normPauta(x)===normPauta(parts[0]||''))||parts[0]||'Instagram';
   const fmtCol=map.formatoCol!=null&&map.formatoCol!==map.tipo?normPauta(pautaCellAt(cells,map.formatoCol)):'';
@@ -8047,6 +8058,7 @@ function addPautaInfluencerRow(result,cells,map){
     qty,
     reach,precio:valor,
     seguidores:map.seguidores!=null?Math.round(num('seguidores')):0,
+    desc:pautaCellAt(cells,map.tematica),
     patrocinado:impPatro>0,impPatro
   });
 }
@@ -8063,6 +8075,7 @@ function applyPautaInfluencers(parsed){
   s.influencers=prev.concat(nuevos);
   if(!s.influencers.length) s.influencers=[{name:'',user:'',plat:'Instagram',reach:0,precio:0,patrocinado:false,impPatro:0,colab:false}];
   if(parsed.infFee>0){ s.feeGestion=(prev.length?infFee(s):0)+parsed.infFee; s.feeVisible=true; }
+  if(parsed.infDescGeneral&&!prev.length&&parsed.infDescGeneral!==getDescDefault(f)) s.descCustom=parsed.infDescGeneral;
   // Excel exportado sin inversión por influencer: el total queda como monto único
   const sumInv=nuevos.reduce((a,x)=>a+(+x.precio||0),0);
   if(!(sumInv>0)&&parsed.infTotal>0&&!prev.length){
@@ -9775,9 +9788,9 @@ async function descargarPlantillaInfluencers(){
     INF_PLATAFORMAS.forEach((v,i)=>{lists.getCell(i+1,1).value=v;});
     INF_FORMATOS.forEach((v,i)=>{lists.getCell(i+1,2).value=v;});
     ['Sí','No'].forEach((v,i)=>{lists.getCell(i+1,3).value=v;});
-    const hdrs=['MEDIO','NOMBRE INFLUENCER','USUARIO','PLATAFORMA','FORMATO','COLABORATIVO CON MEGA','CANT.','ALCANCE POR PIEZA','IMPRESIONES PATROCINADAS','INVERSIÓN (CLP)','SEGUIDORES'];
+    const hdrs=['MEDIO','NOMBRE INFLUENCER','USUARIO','PLATAFORMA','FORMATO','COLABORATIVO CON MEGA','CANT.','ALCANCE POR PIEZA','IMPRESIONES PATROCINADAS','INVERSIÓN (CLP)','SEGUIDORES','DESCRIPCIÓN (opcional)'];
     const NC=hdrs.length;
-    [14,28,22,26,14,16,9,18,18,18,16].forEach((w,i)=>{ws.getColumn(i+1).width=w;});
+    [14,28,22,26,14,16,9,18,18,18,16,44].forEach((w,i)=>{ws.getColumn(i+1).width=w;});
     const fill=(r,c,v,opts)=>{
       opts=opts||{};
       const cell=ws.getRow(r).getCell(c);
@@ -9794,7 +9807,7 @@ async function descargarPlantillaInfluencers(){
     ws.mergeCells(2,1,2,NC);
     fill(2,1,'Cómo usarla: 1) Completen CLIENTE y CAMPAÑA. 2) Una fila por influencer y plataforma: NOMBRE, USUARIO (@), PLATAFORMA y FORMATO de la lista. '
       +'3) CANT. y SEGUIDORES de la cuenta son obligatorios. 4) ALCANCE POR PIEZA: alcance de cada pieza (impresiones = alcance × cantidad; el alcance total descuenta la audiencia duplicada según los seguidores). '
-      +'5) IMPRESIONES PATROCINADAS solo si se negocia patrocinio. 6) INVERSIÓN total del influencer. 7) Fee de Gestión en su fila. '
+      +'5) IMPRESIONES PATROCINADAS solo si se negocia patrocinio. 6) INVERSIÓN total del influencer. 7) Fee de Gestión en su fila. 8) DESCRIPCIÓN opcional por fila; si queda vacía vale la descripción general del bloque. '
       +'No borren la columna MEDIO ("Influencers"). Para más filas, copien una fila completa. Luego: Importar Pauta editorial.',
       {bg:'FFE8F4FC',fg:'FF1A3A6B',sz:9});
     ws.getRow(2).height=58;
@@ -9821,6 +9834,7 @@ async function descargarPlantillaInfluencers(){
       fill(r,9,'',{bg,ha:'right',nfmt:'#,##0'});
       fill(r,10,'',{bg,ha:'right',nfmt:'"$"#,##0'});
       fill(r,11,'',{bg,ha:'right',nfmt:'#,##0'});
+      fill(r,12,'',{bg,sz:9});
       ws.getRow(r).height=20;
       r++;
     }
@@ -9830,6 +9844,7 @@ async function descargarPlantillaInfluencers(){
     for(let c=3;c<=9;c++) fill(r,c,'',{bg:'FFE8F4FC'});
     fill(r,10,'',{bg:'FFE8F4FC',ha:'right',nfmt:'"$"#,##0'});
     fill(r,11,'',{bg:'FFE8F4FC'});
+    fill(r,12,'',{bg:'FFE8F4FC'});
     const dv=(col,ref,title,msg)=>ws.dataValidations.add(col+first+':'+col+last,{
       type:'list',allowBlank:true,formulae:[ref],showErrorMessage:true,errorTitle:title,error:msg
     });
