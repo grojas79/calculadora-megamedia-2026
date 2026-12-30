@@ -85,6 +85,8 @@ las **plataformas**, **alcances** e **impresiones** que vienen del Excel, no los
   `INVERSIÓN`; o si no, `INV. NETA FINAL`), CPM = inversión × 1.000 ÷ (impresiones × cantidad)
   (`derivePautaCpmFromInv`); si no hay ninguno, el CPM por defecto del catálogo (`f.precio`).
   Sin impresiones en el Excel se usan las impresiones por defecto del formato.
+- Al editar el CPM de un formato web (`applyCpmPrecio`) también se mantiene la inversión y cambian las impresiones; editar
+  cantidad, impresiones o inversión sí cambia la inversión.
 - Descuento unitario en formatos web por CPM (`applyCpmDto`): rebaja el CPM, no la inversión. La inversión se mantiene (`wp.invBase`)
   y suben las impresiones = inversión × 1.000 ÷ (CPM con dto. × cantidad). Bruto = impresiones nuevas × CPM tarifa. Con 100% el formato
   queda bonificado (inversión 0, impresiones a tarifa). Los web de precio fijo (ej. Skin) siguen con el descuento sobre el precio.

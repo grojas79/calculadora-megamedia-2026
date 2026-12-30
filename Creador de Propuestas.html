@@ -3130,10 +3130,10 @@ function unitNetoFromTarget(target,bruto){
     target.dto=b>0?((b-final)/b)*100:0;
     return{neto:final,desc:b-final};
   }
-  // Web CPM con dto. sobre el CPM: la inversión es la fijada al aplicar el dto. (sin arrastre por redondeo de impresiones)
-  if(target.invBase>0&&target.dto>0&&target.dto<100){
+  // Web CPM: al cambiar el CPM o su dto. la inversión queda fija (sin arrastre por redondeo de impresiones)
+  if(target.invBase>0&&!(target.dto>=100)){
     const neto=roundInv(target.invBase);
-    return{neto,desc:Math.max(0,b-neto)};
+    return{neto,desc:target.dto>0?Math.max(0,b-neto):0};
   }
   return netoDesdeBruto(b,target.dto||0);
 }
@@ -3141,26 +3141,46 @@ function unitNetoFromTarget(target,bruto){
 function cpmConDto(entry){
   return (+entry.precio||0)*(1-(+entry.dto||0)/100);
 }
+/** Inversión vigente de una línea web por CPM, sin redondear (con dto. 100%, la de tarifa). */
+function cpmInvVigente(entry){
+  if(entry.invBase>0) return +entry.invBase;
+  if(entry.dtoControl==='final'&&entry.finalOverride>0) return +entry.finalOverride;
+  const bruto=entryMediaBruto('cpm',entry);
+  const dto=+entry.dto||0;
+  return dto<100?bruto*(1-dto/100):bruto;
+}
+/** Fija la inversión y recalcula las impresiones según CPM, dto. y cantidad. */
+function fijarInvCpm(entry,inv){
+  const precio=+entry.precio||0;
+  if(!(inv>0)) return;
+  entry.invBase=inv;
+  if(!(precio>0)) return;
+  const cpm=entry.dto<100?cpmConDto(entry):precio;
+  entry.imp=Math.round(inv*1000/(cpm*(+entry.qty||1)));
+}
 /**
  * Dto. de formatos web por CPM: rebaja el CPM, mantiene la inversión y sube las impresiones.
  * impresiones = inversión × 1.000 ÷ (CPM con dto. × cantidad). Con 100% (bonificado) quedan las impresiones a tarifa.
  */
 function applyCpmDto(entry,dtoPct){
   if(!entry) return;
-  const precio=+entry.precio||0;
-  const qty=+entry.qty||1;
-  let inv=+entry.invBase||0;
-  if(!(inv>0)){
-    const bruto=entryMediaBruto('cpm',entry);
-    const dtoPrev=+entry.dto||0;
-    inv=entry.dtoControl==='final'&&entry.finalOverride>0?+entry.finalOverride
-      :(dtoPrev<100?bruto*(1-dtoPrev/100):bruto);
-  }
+  const inv=cpmInvVigente(entry);
   applyUnitDtoPct(entry,dtoPct);
-  if(!(inv>0)||!(precio>0)) return;
-  entry.invBase=inv;
-  const cpm=entry.dto<100?cpmConDto(entry):precio;
-  entry.imp=Math.round(inv*1000/(cpm*qty));
+  fijarInvCpm(entry,inv);
+}
+// Inversión al entrar al campo CPM: se mantiene mientras se escribe (los valores intermedios no la alteran)
+let WEB_CPM_INV=null;
+function onWebCpmFocus(id,idx){
+  const wp=STATE[id]&&STATE[id].webPlats&&STATE[id].webPlats[idx];
+  const invEl=document.getElementById('wfinv_'+id+'_'+idx);
+  WEB_CPM_INV=wp?(cpmInvVigente(wp)||parseMiles(invEl&&invEl.value||'')||0):null;
+}
+/** Cambio de CPM en web: la inversión se mantiene y cambian las impresiones. Sin inversión previa, quedan las impresiones. */
+function applyCpmPrecio(entry,value,invFocus){
+  const inv=invFocus!=null?invFocus:cpmInvVigente(entry);
+  applyUnitDtoPct(entry,entry.dto);
+  entry.precio=Math.max(0,Math.round(+value||0));
+  fijarInvCpm(entry,inv);
 }
 function applyUnitDtoPct(target,dtoPct){
   if(!target) return;
@@ -3549,7 +3569,7 @@ function renderWebPlatGrid(f,s){
         +'<select onchange="updWebPlat(\''+id+'\','+idx+',this.value)">'+platOpts+'</select></div></div>'
       +'<div class="web-plat-metrics">'
         +'<div><label>'+(f.tipo==='cpm'?'CPM (CLP)':'Precio unit. (CLP)')+'</label>'
-        +'<input type="text" data-m="1" value="'+fmtMiles(+wp.precio||0)+'" '+oi+'precio\',parseMiles(this.value))" style="'+inp+'"/></div>'
+        +'<input type="text" data-m="1" value="'+fmtMiles(+wp.precio||0)+'" '+(f.tipo==='cpm'?'onfocus="onWebCpmFocus(\''+id+'\','+idx+')" onblur="WEB_CPM_INV=null" ':'')+oi+'precio\',parseMiles(this.value))" style="'+inp+'"/></div>'
         +'<div><label>Cantidad</label>'
         +'<input type="number" min="1" max="200" value="'+(+wp.qty||1)+'" '+oi+'qty\',+this.value)" style="'+inp+'"/></div>'
         +'<div><label>'+(f.tipo==='cpm'?'Dto. sobre CPM %':'Dto. unitario %')+'</label>'
@@ -3557,7 +3577,7 @@ function renderWebPlatGrid(f,s){
         +'<div><label style="color:var(--cy)">Inversión (CLP)</label>'
         +'<input type="text" data-m="1" class="fmt-inv-field" id="wfinv_'+id+'_'+idx+'" inputmode="numeric" placeholder="Ej: 500.000" value="'+(tot.neto?fmtMiles(tot.neto):'')+'" '+oi+'inv\',parseMiles(this.value))" style="'+inpCy+'"/>'
         +'<div class="fmt-inv-hint">'+(f.tipo==='cpm'
-          ? '2 de 3: CPM + inversión → impresiones (o al revés)'
+          ? 'Al cambiar el CPM o el dto. se mantiene la inversión y cambian las impresiones'
           : 'Editable · el % se calcula desde la tarifa')+'</div></div>'
         +'<div><label>Impresiones est.</label>'
         +'<input type="text" data-m="1" value="'+fmtMiles(+wp.imp||0)+'" '+oi+'imp\',parseMiles(this.value))" style="'+inp+'"/></div>'
@@ -3603,14 +3623,16 @@ function updWebPlatField(id,idx,field,value){
   const block=document.getElementById('web_plat_'+id+'_'+idx);
   const invEl=document.getElementById('wfinv_'+id+'_'+idx);
   const invHint=parseMiles(invEl&&invEl.value||'');
-  // Editar otro dato cambia la inversión: el próximo dto. parte de la inversión nueva
-  if(field!=='dto') wp.invBase=0;
+  // CPM y dto. mantienen la inversión; cantidad, impresiones o inversión la cambian: el próximo dto. o CPM parte de la inversión nueva
+  const cpmPrecio=f.tipo==='cpm'&&field==='precio';
+  if(field!=='dto'&&!cpmPrecio) wp.invBase=0;
   if(field==='qty') wp.qty=Math.max(1,+value||1);
   else if(field==='dto'){
     if(f.tipo==='cpm') applyCpmDto(wp,value);
     else applyUnitDtoPct(wp,value);
   }
-  else if(f.tipo==='cpm'&&(field==='precio'||field==='imp'||field==='inv')){
+  else if(cpmPrecio) applyCpmPrecio(wp,value,WEB_CPM_INV);
+  else if(f.tipo==='cpm'&&(field==='imp'||field==='inv')){
     applyCpmTriad(wp,field,value,field==='inv'?value:invHint);
   } else if(field==='precio') wp.precio=+value||0;
   else if(field==='inv') applyUnitInvFinal(wp,entryMediaBruto(f.tipo,wp),value);
