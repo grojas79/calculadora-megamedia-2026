@@ -834,6 +834,7 @@ html[data-theme="day"] .login-card img{filter:none}
       <button class="btn btn-excel" onclick="exportarExcel()">Excel</button>
       <button class="btn btn-pdf" onclick="exportarPDF()">PDF</button>
       <button class="btn btn-sec btn-full full-access-only" onclick="exportarOTWeb()">Crear OT WEB</button>
+      <button id="btnTarifario" class="btn btn-sec btn-full full-access-only" onclick="exportarTarifario()" title="PDF para clientes con todos los formatos y sus tarifas de catálogo">Exportar Tarifario</button>
     </div>
     <p id="appBuildTag" style="margin:6px 0 0;font-size:10px;color:var(--tx3);text-align:center">Actualizado · Corte Vertical $1.200.000</p>
   </div>
@@ -978,7 +979,7 @@ const CATS=[
        marca:'Logo + mención',
        desc:'Repositorio de contenidos digitales en formato vertical para RRSS. Distribución multiplataforma Mega.',
        ref:'https://www.instagram.com/p/Dcuyq6yjq6S/',
-       tipo:'fijo', precio:2500000, imp:52000,
+       tipo:'fijo', precio:1200000, imp:52000,
        pautaPlats:[
          {plat:'Instagram Mega',alc:30000},
          {plat:'Facebook Mega',alc:10000},
@@ -988,7 +989,7 @@ const CATS=[
       {id:'capsula_info_mn', name:'Cápsula Informativa Meganoticias',   tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'TikTok Meganoticias · Instagram Meganoticias · Shorts Meganoticias · Facebook Meganoticias',
        marca:'Caluga con logos + mención',
-       desc:'Cápsula informativa que presentará el fondo concursable, sus principales características y cómo participar, invitando a la audiencia a postular.',
+       desc:'Cápsula informativa en formato vertical que presenta una iniciativa, producto o servicio de la marca, sus principales características y cómo acceder a él. Distribución multiplataforma Meganoticias.',
        ref:'https://www.facebook.com/reel/1819856582733982/',
        tipo:'fijo', precio:2000000, imp:223000,
        pautaPlats:[
@@ -1787,7 +1788,7 @@ const CATS=[
       {id:'ls_banners_header', name:'Display: Banners Header',            tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Mega.cl',
        marca:'Banners de marca con derivación a landing',
-       desc:'Banners fijos en el header de Mega.cl con derivación a la landing de compra. Modelo de compra: auspiicio fijo semanal.',
+       desc:'Banners fijos en el header de Mega.cl con derivación a la landing de compra. Modelo de compra: auspicio fijo semanal.',
        ref:'',
        tipo:'fijo', precio:500000, imp:500000},
       // ── PAID MEDIA META / GOOGLE ADS ─────────────────────────────────────
@@ -7284,6 +7285,256 @@ async function exportarPDF(){
     document.body.classList.remove('pdf-mode');
     showToast('Error al generar PDF: '+(e.message||'').slice(0,50));
     if(btn){btn.textContent='PDF';btn.disabled=false;}
+  }
+}
+
+// ── Exportar Tarifario (PDF para clientes) ───────────────────────────────
+// Sale del catálogo (CATS), nunca de STATE: no lleva descuentos, precios editados ni formatos
+// personalizados de una propuesta. Siempre en CLP. PDF con texto real, protegido contra edición.
+const TARIFARIO_SECCIONES=[
+  {titulo:'Contenido Editorial',cats:['rrss'],grupo:tarifarioMarca,
+   grupos:[['mega','Mega'],['meganoticias','Meganoticias'],['both','Mega + Meganoticias']]},
+  {titulo:'Vodcast Megamedia',cats:['vodcast']},
+  {titulo:'Programas',cats:['programas']},
+  {titulo:'Teleseries',cats:['teleseries']},
+  {titulo:'Megadeportes',cats:['megadeportes']},
+  {titulo:'Live Shopping by Mega',cats:['liveshopping'],grupo:f=>lsFmtUiSection(f),
+   grupos:LS_UI_SECTIONS.map(x=>[x.id,x.label])},
+  {titulo:'RRSS Radios',cats:['radios'],radios:true},
+  {titulo:'Web, Display y Señal en Vivo',cats:['web']},
+  {titulo:'Producción e Influencers',cats:['produccion','influencers']}
+];
+// Marca según el texto de plataformas ("… Facebook Mega y Meganoticias" son las dos)
+function tarifarioMarca(f){
+  const mn=/meganoticias/i.test(f.plat);
+  return mn&&/\bmega\b/i.test(f.plat)?'both':mn?'meganoticias':'mega';
+}
+function tarifarioSecciones(){
+  return TARIFARIO_SECCIONES.map(sec=>{
+    const fmts=sec.cats.flatMap(id=>(CATS.find(c=>c.id===id)||{fmts:[]}).fmts).filter(f=>!f.customType&&!f.sourceFmtId);
+    let grupos=[{label:'',fmts}];
+    if(sec.grupo){
+      const ids=sec.grupos.map(g=>g[0]);
+      grupos=sec.grupos.map(([id,label])=>({label,fmts:fmts.filter(f=>sec.grupo(f)===id)}));
+      grupos.push({label:'Otros',fmts:fmts.filter(f=>!ids.includes(sec.grupo(f)))});
+    }
+    return {titulo:sec.titulo,radios:!!sec.radios,total:fmts.length,grupos:grupos.filter(g=>g.fmts.length)};
+  }).filter(s=>s.total);
+}
+function tarifarioRefLabel(url){
+  if(!refIsUrl(url)) return url;
+  if(/instagram\.com/i.test(url)) return 'Ver en Instagram';
+  if(/tiktok\.com/i.test(url)) return 'Ver en TikTok';
+  if(/youtube\.com|youtu\.be/i.test(url)) return 'Ver en YouTube';
+  if(/facebook\.com/i.test(url)) return 'Ver en Facebook';
+  return 'Ver nota web';
+}
+async function ensureJsPDF(){
+  for(const u of ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js',
+    'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js']){
+    if(window.jspdf) break;
+    try{ await ensureScript(u); }catch(e){}
+  }
+  return window.jspdf&&window.jspdf.jsPDF;
+}
+/** Logo sin el borde gris del PNG (2 px); fondo negro para ir sobre las bandas negras */
+async function tarifarioImagen(relPath,recorte){
+  const src=await loadAssetDataUrl(relPath);
+  if(!src) return null;
+  const img=new Image(); img.src=src; await img.decode();
+  const w=img.naturalWidth-recorte*2,h=img.naturalHeight-recorte*2;
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+  cv.getContext('2d').drawImage(img,-recorte,-recorte);
+  return {data:cv.toDataURL('image/png'),ratio:w/h};
+}
+async function exportarTarifario(){
+  if(ejecCatsPermitidas()) return;
+  const btn=document.getElementById('btnTarifario');
+  if(btn){btn.textContent='Generando…';btn.disabled=true;}
+  try{
+    const JsPDF=await ensureJsPDF();
+    if(!JsPDF) throw new Error('sin conexión para cargar el generador de PDF');
+    const logo=await tarifarioImagen('assets/logo-megamedia-digital.png',3);
+    if(!logo) throw new Error('no se pudo cargar el logo');
+    const redes=(await Promise.all(['mega','meganoticias','instagram','facebook','tiktok','youtube']
+      .map(n=>tarifarioImagen('assets/logo-'+n+'.png',1)))).filter(Boolean);
+
+    const doc=new JsPDF({unit:'mm',format:'a4',orientation:'landscape',compress:true,
+      // Abre sin clave; solo permite ver e imprimir (la clave de edición se descarta)
+      encryption:{userPassword:'',ownerPassword:Array.from(crypto.getRandomValues(new Uint32Array(4))).join(''),userPermissions:['print']}});
+    const pesos=[['normal',400],['bold',700]];
+    const ttf=await Promise.all(pesos.map(p=>loadAssetBase64Raw('https://cdn.jsdelivr.net/fontsource/fonts/dm-sans@5.2.5/latin-'+p[1]+'-normal.ttf')));
+    let FONT='helvetica';
+    if(ttf.every(Boolean)){
+      pesos.forEach((p,i)=>{ doc.addFileToVFS('DMSans-'+p[1]+'.ttf',ttf[i]); doc.addFont('DMSans-'+p[1]+'.ttf','DMSans',p[0]); });
+      FONT='DMSans';
+    }
+
+    const W=297,H=210,MX=12,TOP=20,BOTTOM=198,PT=.3528;
+    const C={negro:[0,0,0],tinta:[20,24,33],gris:[92,101,116],suave:[150,158,171],linea:[222,227,234],
+      fondo:[244,247,250],azul:[29,99,173],celeste:[105,174,236],blanco:[255,255,255]};
+    const font=(size,bold,color)=>{doc.setFont(FONT,bold?'bold':'normal');doc.setFontSize(size);doc.setTextColor(...(color||C.tinta));};
+    const wrap=(t,w,size,bold)=>{font(size,bold);return doc.splitTextToSize(String(t||''),w);};
+    const lh=size=>size*PT*1.24;
+    const lines=(arr,x,y,size,bold,color,align)=>{font(size,bold,color);arr.forEach((l,i)=>doc.text(l,x,y+size*PT*.8+i*lh(size),{align:align||'left'}));};
+    const rect=(x,y,w,h,c)=>{doc.setFillColor(...c);doc.rect(x,y,w,h,'F');};
+    const clp=n=>'$'+f0(n);
+    const hoy=new Date();
+    const mes=hoy.toLocaleDateString('es-CL',{month:'long',year:'numeric'}).replace(' de ',' ');
+    const mesCap=mes.charAt(0).toUpperCase()+mes.slice(1);
+    const secciones=tarifarioSecciones();
+
+    // ── Portada ──
+    rect(0,0,W,H,C.negro);
+    doc.addImage(logo.data,'PNG',24,26,44*logo.ratio,44,'mgd');
+    font(50,true,C.blanco); doc.text('Tarifario Digital',24,122);
+    font(15,false,[190,200,212]);
+    doc.text('Formatos, tarifas y ejemplos de Mega, Meganoticias, Megadeportes y nuestras radios',24,134);
+    rect(24,143,26,1.2,C.celeste);
+    font(12,true,C.blanco); doc.text(mesCap,24,154);
+    let lx=24; redes.forEach((r,i)=>{const h=10,w=h*r.ratio;doc.addImage(r.data,'PNG',lx,177,w,h,'red'+i);lx+=w+7;});
+
+    // ── Páginas interiores ──
+    const nuevaPagina=()=>{
+      doc.addPage();
+      rect(0,0,W,14,C.negro);
+      doc.addImage(logo.data,'PNG',MX,2.4,9.2*logo.ratio,9.2,'mgd');
+      font(8.5,false,[190,200,212]); doc.text('Tarifario Digital · '+mesCap,W-MX,8.4,{align:'right'});
+    };
+    nuevaPagina(); // página 2: contenido, se completa al final
+
+    let y=H;
+    const COLS=[
+      {t:'Formato',w:67},{t:'Call to action / Temática',w:87},{t:'Presencia de marca',w:38},
+      {t:'Impresiones est.',w:24,r:1},{t:'Ejemplo',w:29},{t:'Valor unitario',w:28,r:1}];
+    const COLS_RADIO=[{t:'Formato',w:62},{t:'Call to action / Temática',w:65},{t:'Presencia de marca',w:34},{t:'Ejemplo',w:28}]
+      .concat(RADIO_STATIONS.map(st=>({t:RADIO_LABELS[st],w:21,r:1,st})));
+    const GAP=4,PADY=2.7;
+    const cabecera=cols=>{
+      rect(MX,y,W-MX*2,7,C.tinta);
+      let x=MX; cols.forEach(c=>{ font(7.5,true,C.blanco); doc.text(c.t,c.r?x+c.w-2:x+2,y+4.6,{align:c.r?'right':'left'}); x+=c.w; });
+      y+=7;
+    };
+    const tituloSeccion=(sec,sigue)=>{
+      font(sigue?12:21,true); doc.text(sec.titulo,MX,y+(sigue?4:7));
+      const tw=doc.getTextWidth(sec.titulo);
+      font(9,false,C.gris); doc.text(sigue?'continuación':sec.total+(sec.total===1?' formato':' formatos'),MX+tw+4,y+(sigue?4:7));
+      y+=sigue?7:12;
+    };
+    // Celdas de una fila: cada una es una lista de bloques de texto apilados
+    const filaDe=(f,cols,radios)=>{
+      const cw=i=>cols[i].w-GAP;
+      const refs=splitRefs(f.ref);
+      const desc=String(f.desc||'').replace(/\s*Etapa:\s*[A-ZÁÉÍÓÚ]+\.?\s*$/,'').replace(/\s*Sin métricas de alcance.*$/,'')
+        +(f.costoProdOpcional?' Costos de producción se cotizan aparte.':'');
+      const cotiza=isFixedInversionFmt(f)||!(+f.precio>0);
+      const vacio=t=>!t||t==='—';
+      const cel=[
+        [{l:wrap(f.name,cw(0),9.5,true),s:9.5,b:1},{l:vacio(f.plat)?[]:wrap(f.plat.replace(/ · /g,'\u00a0· '),cw(0),7.5),s:7.5,c:C.gris}],
+        [{l:wrap(desc,cw(1),8),s:8}],
+        [{l:wrap(vacio(f.marca)?'A definir':f.marca,cw(2),8),s:8,c:C.gris}]];
+      const ej=refs.length?refs.map(r=>({l:wrap(tarifarioRefLabel(r),cw(radios?3:4),7.5,true),s:7.5,b:1,c:C.azul,url:refIsUrl(r)?refHref(r):''})):[{l:['—'],s:8,c:C.suave}];
+      if(radios){
+        cel.push(ej);
+        cols.slice(4).forEach(c=>cel.push([
+          {l:[clp((f.precios&&f.precios[c.st])||f.precio)],s:9,b:1},
+          {l:[f0((f.imps&&f.imps[c.st])||f.imp)+' impr.'],s:7,c:C.gris}]));
+      }else{
+        const cpm=f.tipo==='cpm';
+        cel.push([{l:[cotiza?'—':cpm?'Según inversión':f0(f.imp)],s:8,c:cotiza||cpm?C.suave:C.tinta}]);
+        cel.push(ej);
+        cel.push(cotiza?[{l:['A cotizar'],s:10,b:1}]
+          :[{l:[clp(f.precio)],s:11.5,b:1},{l:[cpm?'CPM':'Precio fijo'],s:7.5,b:cpm,c:cpm?C.azul:C.gris}]);
+      }
+      const alto=Math.max(...cel.map(bs=>bs.reduce((a,b)=>a+b.l.length*lh(b.s)+(b.l.length?.7:0),0)))+PADY*2-.7;
+      return {cel,alto};
+    };
+    const dibujaFila=(fila,cols)=>{
+      let x=MX;
+      fila.cel.forEach((bs,i)=>{
+        const c=cols[i]; let cy=y+PADY;
+        bs.forEach(b=>{
+          if(!b.l.length) return;
+          lines(b.l,c.r?x+c.w-2:x+2,cy,b.s,b.b,b.c,c.r?'right':'left');
+          if(b.url){
+            doc.link(x+2,cy-.5,c.w-GAP,b.l.length*lh(b.s)+1,{url:b.url});
+            doc.setDrawColor(...C.azul);doc.setLineWidth(.15);
+            b.l.forEach((l,k)=>{const uy=cy+b.s*PT*.8+k*lh(b.s)+.6;doc.line(x+2,uy,x+2+doc.getTextWidth(l),uy);});
+          }
+          cy+=b.l.length*lh(b.s)+.7;
+        });
+        x+=c.w;
+      });
+      y+=fila.alto;
+      doc.setDrawColor(...C.linea);doc.setLineWidth(.2);doc.line(MX,y,W-MX,y);
+    };
+    const bandaGrupo=label=>{ rect(MX,y,W-MX*2,6.6,[226,238,250]); font(8.5,true,C.azul); doc.text(label,MX+2,y+4.5); y+=6.6; };
+
+    secciones.forEach(sec=>{
+      const cols=sec.radios?COLS_RADIO:COLS;
+      // Una sección parte en la misma página solo si cabe completa (o hay espacio de sobra)
+      const altoSec=sec.grupos.reduce((a,g)=>a+(g.label?6.6:0)+g.fmts.reduce((b,f)=>b+filaDe(f,cols,sec.radios).alto,0),19);
+      if(y+10+Math.min(altoSec,95)>BOTTOM){ nuevaPagina(); y=TOP; } else y+=10;
+      sec.pag=doc.getNumberOfPages();
+      tituloSeccion(sec); cabecera(cols);
+      sec.grupos.forEach(g=>{
+        g.fmts.forEach((f,i)=>{
+          const fila=filaDe(f,cols,sec.radios);
+          const banda=i===0&&g.label;
+          if(y+fila.alto+(banda?6.6:0)>BOTTOM){
+            nuevaPagina(); y=TOP; tituloSeccion(sec,true); cabecera(cols);
+            if(g.label&&!banda) bandaGrupo(g.label+' (continuación)');
+          }
+          if(banda) bandaGrupo(g.label);
+          dibujaFila(fila,cols);
+        });
+      });
+    });
+
+    // ── Página 2: contenido y cómo leer las tarifas ──
+    const nPags=doc.getNumberOfPages();
+    doc.setPage(2);
+    font(21,true); doc.text('Contenido',MX,34);
+    let cy=46;
+    secciones.forEach(sec=>{
+      font(12,true); doc.text(sec.titulo,MX,cy);
+      font(9,false,C.gris); doc.text(sec.total+(sec.total===1?' formato':' formatos'),112,cy,{align:'right'});
+      font(12,true,C.azul); doc.text(String(sec.pag),136,cy,{align:'right'});
+      doc.setDrawColor(...C.linea);doc.setLineWidth(.2);doc.line(MX,cy+4.5,136,cy+4.5);
+      doc.link(MX,cy-6,124,11,{pageNumber:sec.pag});
+      doc.outline.add(null,sec.titulo,{pageNumber:sec.pag});
+      cy+=13;
+    });
+    const GX=160,GW=W-MX-GX;
+    rect(GX-8,14,W-GX+8,H-14,C.fondo);
+    font(21,true); doc.text('Cómo leer las tarifas',GX,34);
+    let gy=43;
+    [['Precio fijo','Valor por cada unidad contratada del formato.'],
+     ['CPM','Valor por cada 1.000 impresiones. Inversión = impresiones × CPM ÷ 1.000.'],
+     ['Impresiones estimadas','Proyección por unidad en las plataformas indicadas. En formatos por CPM dependen de la inversión.'],
+     ['Ejemplo','Enlace directo a una publicación real del formato.'],
+     ['A cotizar','Se valoriza según los requerimientos de cada campaña.'],
+     ['Moneda','Valores en pesos chilenos (CLP). No incluyen IVA.']
+    ].forEach(([t,d])=>{
+      lines([t],GX,gy,11,true); gy+=5.6;
+      const l=wrap(d,GW,10); lines(l,GX,gy,10,false,C.gris); gy+=l.length*lh(10)+5;
+    });
+    if(CURRENT_EJEC){ lines(['Contacto comercial'],GX,gy,11,true,C.azul); lines([CURRENT_EJEC+' · Megamedia Digital'],GX,gy+5.6,10); }
+
+    for(let p=2;p<=nPags;p++){
+      doc.setPage(p);
+      font(7.5,false,C.gris);
+      doc.text('Valores en pesos chilenos (CLP), no incluyen IVA · Emitido el '+hoy.toLocaleDateString('es-CL'),MX,205);
+      doc.text(p+' / '+nPags,W-MX,205,{align:'right'});
+    }
+    doc.setProperties({title:'Tarifario Megamedia Digital · '+mesCap,author:'Megamedia Digital',creator:'Megamedia Digital'});
+    doc.save('Tarifario_Megamedia_Digital_'+isoDateLocal(hoy)+'.pdf');
+    showToast('Tarifario descargado');
+  }catch(e){
+    console.error(e);
+    showToast('Error al generar tarifario: '+(e.message||'').slice(0,60));
+  }finally{
+    if(btn){btn.textContent='Exportar Tarifario';btn.disabled=false;}
   }
 }
 

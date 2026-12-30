@@ -67,6 +67,17 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
   `row.impModified` marca la fila: en la tabla de resultados (`td.patro`) y en el Excel (negrita + amarillo claro `PATRO_BG`)
   alcance/impresiones quedan destacados, sin texto explicativo (es interno, no para el cliente).
 
+## Exportar Tarifario (PDF para clientes)
+
+- Botón "Exportar Tarifario" (`exportarTarifario`, jsPDF; `.full-access-only`): PDF A4 horizontal con logo Megamedia Digital,
+  portada, contenido, y todos los formatos por sección (`TARIFARIO_SECCIONES`) con plataformas, call to action / temática (`desc`),
+  presencia de marca, impresiones estimadas, ejemplo (`ref`, enlace) y valor unitario (precio fijo o CPM; radios con una columna por radio).
+- Sale siempre del catálogo (`CATS`) y en CLP, nunca de `STATE`: sin descuentos, ediciones de la propuesta ni formatos
+  personalizados (`customType`). Sin precio de catálogo (Producción, Influencers) sale "A cotizar".
+- Lo ven clientes: los textos del catálogo (`desc`, `marca`, `ref`) no deben llevar notas internas ni de una campaña puntual.
+- Un formato nuevo en una categoría existente aparece solo; una categoría nueva hay que sumarla a `TARIFARIO_SECCIONES`.
+- El PDF va protegido (solo ver e imprimir).
+
 ## Pauta Excel e importación de formatos
 
 ### El Excel manda sobre el catálogo
