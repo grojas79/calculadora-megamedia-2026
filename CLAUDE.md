@@ -85,6 +85,9 @@ las **plataformas**, **alcances** e **impresiones** que vienen del Excel, no los
   `INVERSIÓN`; o si no, `INV. NETA FINAL`), CPM = inversión × 1.000 ÷ (impresiones × cantidad)
   (`derivePautaCpmFromInv`); si no hay ninguno, el CPM por defecto del catálogo (`f.precio`).
   Sin impresiones en el Excel se usan las impresiones por defecto del formato.
+- Descuento unitario en formatos web por CPM (`applyCpmDto`): rebaja el CPM, no la inversión. La inversión se mantiene (`wp.invBase`)
+  y suben las impresiones = inversión × 1.000 ÷ (CPM con dto. × cantidad). Bruto = impresiones nuevas × CPM tarifa. Con 100% el formato
+  queda bonificado (inversión 0, impresiones a tarifa). Los web de precio fijo (ej. Skin) siguen con el descuento sobre el precio.
 - Temática / descripción: la columna suele llamarse `CALL TO ACTION /TEMÁTICA A TRATAR` (también
   `TEMÁTICA` o `DESCRIPCIÓN`); `detectPautaHeaderMap` la reconoce por contener "temática" o "descripción".
   Al importar, esa temática reemplaza la descripción del formato elegido solo en esa propuesta

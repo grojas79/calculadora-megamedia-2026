@@ -2538,9 +2538,10 @@ function updateFmtAlcNeto(id,f,s){
 }
 function setFmtPricePreview(id,f,s){
   if(!f) return;
-  const bruto=fmtMediaBruto(f,s);
+  const web=esTipoWeb(f)?calcWebFmtTotals(f,s):null;
+  const bruto=web?web.bruto:fmtMediaBruto(f,s);
   const costoExtra=fmtCostoProdExtra(f,s);
-  const {neto,desc}=unitNetoFromTarget(s,bruto);
+  const {neto,desc}=web||unitNetoFromTarget(s,bruto);
   const netoFinal=neto+costoExtra;
   const qty=Math.max(1,+s.qty||1);
   const unitNeto=Math.round(netoFinal/qty);
@@ -2548,7 +2549,7 @@ function setFmtPricePreview(id,f,s){
   const detailBits=[`<span style="color:var(--tx2)">Unit. c/dto: <strong style="color:var(--cy)">$${f0(unitNeto)}</strong></span>`];
   if(impTotal>0) detailBits.push(`<span style="color:var(--tx2)">Impresiones: <strong style="color:var(--tx)">${f0(impTotal)}</strong></span>`);
   const detailLine=`<div style="font-size:10.5px;margin-top:4px">${detailBits.join(' · ')}</div>`;
-  const html=s.dto>0||costoExtra>0
+  const html=(web?s.webPlats.some(wp=>wp.dto>0):s.dto>0)||costoExtra>0
     ?`<span style="color:var(--tx2);font-size:10.5px">Bruto: <s style="color:var(--tx3)">$${f0(bruto+costoExtra)}</s> &nbsp;·&nbsp; Dto: <span style="color:var(--or)">-$${f0(desc)}</span>${costoExtra>0?` &nbsp;·&nbsp; Prod.: <span style="color:var(--or)">+$${f0(costoExtra)}</span>`:''} &nbsp;·&nbsp; </span><span style="color:var(--cy);font-weight:700;font-size:11px">Neto: $${f0(netoFinal)}</span>${detailLine}`
     :`<span style="color:var(--cy);font-weight:700;font-size:11px">Inversión: $${f0(netoFinal)}</span>${detailLine}`;
   const el=document.getElementById('price_'+id);
@@ -2840,7 +2841,8 @@ function migrateWebPlats(s,f){
       dto:Math.max(0,+p.dto||0),
       dtoControl:p.dtoControl==='final'?'final':'pct',
       finalOverride:p.dtoControl==='final'&&p.finalOverride!=null?Math.round(+p.finalOverride||0):null,
-      imp:+p.imp||0
+      imp:+p.imp||0,
+      invBase:Math.max(0,+p.invBase||0)
     };
   });
 }
@@ -3128,7 +3130,37 @@ function unitNetoFromTarget(target,bruto){
     target.dto=b>0?((b-final)/b)*100:0;
     return{neto:final,desc:b-final};
   }
+  // Web CPM con dto. sobre el CPM: la inversión es la fijada al aplicar el dto. (sin arrastre por redondeo de impresiones)
+  if(target.invBase>0&&target.dto>0&&target.dto<100){
+    const neto=roundInv(target.invBase);
+    return{neto,desc:Math.max(0,b-neto)};
+  }
   return netoDesdeBruto(b,target.dto||0);
+}
+/** CPM con el dto. unitario aplicado. */
+function cpmConDto(entry){
+  return (+entry.precio||0)*(1-(+entry.dto||0)/100);
+}
+/**
+ * Dto. de formatos web por CPM: rebaja el CPM, mantiene la inversión y sube las impresiones.
+ * impresiones = inversión × 1.000 ÷ (CPM con dto. × cantidad). Con 100% (bonificado) quedan las impresiones a tarifa.
+ */
+function applyCpmDto(entry,dtoPct){
+  if(!entry) return;
+  const precio=+entry.precio||0;
+  const qty=+entry.qty||1;
+  let inv=+entry.invBase||0;
+  if(!(inv>0)){
+    const bruto=entryMediaBruto('cpm',entry);
+    const dtoPrev=+entry.dto||0;
+    inv=entry.dtoControl==='final'&&entry.finalOverride>0?+entry.finalOverride
+      :(dtoPrev<100?bruto*(1-dtoPrev/100):bruto);
+  }
+  applyUnitDtoPct(entry,dtoPct);
+  if(!(inv>0)||!(precio>0)) return;
+  entry.invBase=inv;
+  const cpm=entry.dto<100?cpmConDto(entry):precio;
+  entry.imp=Math.round(inv*1000/(cpm*qty));
 }
 function applyUnitDtoPct(target,dtoPct){
   if(!target) return;
@@ -3486,6 +3518,14 @@ function webPlatRowTotals(f,wp){
   const {neto,desc}=unitNetoFromTarget(wp,bruto);
   return{bruto,desc,neto,imp,alc:calcAlcNeto(f,imp,qty)};
 }
+function webPlatMiniHtml(f,wp,tot){
+  const inv=!(wp.dto>0)
+    ? 'Inversión: <strong>$'+f0(tot.neto)+'</strong>'
+    : f.tipo==='cpm'
+      ? 'CPM: <s style="color:var(--tx3)">$'+f0(wp.precio)+'</s> <strong>$'+f0(cpmConDto(wp))+'</strong> · Inversión: <strong>$'+f0(tot.neto)+'</strong>'
+      : 'Bruto: <s style="color:var(--tx3)">$'+f0(tot.bruto)+'</s> · Neto: <strong>$'+f0(tot.neto)+'</strong>';
+  return '<span>'+inv+' · Alcance: <strong>'+f0(tot.alc)+'</strong> usuarios</span>';
+}
 function renderWebPlatGrid(f,s){
   const id=f.id;
   migrateWebPlats(s,f);
@@ -3497,9 +3537,6 @@ function renderWebPlatGrid(f,s){
     const platOpts=WEB_PLATAFORMAS.map(p=>'<option value="'+p+'"'+(plat===p?' selected':'')+'>'+webPlatLabel(p)+'</option>').join('');
     const oi='oninput="updWebPlatField(\''+id+'\','+idx+',\'';
     const tot=webPlatRowTotals(f,wp);
-    const dtoHtml=wp.dto>0
-      ? '<span>Bruto: <s style="color:var(--tx3)">$'+f0(tot.bruto)+'</s> · Neto: <strong>$'+f0(tot.neto)+'</strong></span>'
-      : '<span>Inversión: <strong>$'+f0(tot.neto)+'</strong></span>';
     return '<div class="web-plat-block'+(radio?' web-plat-radio':'')+'" id="web_plat_'+id+'_'+idx+'">'
       +'<div class="web-plat-block-head">'
         +'<span class="web-plat-badge">Plataforma '+(idx+1)+'</span>'
@@ -3515,7 +3552,7 @@ function renderWebPlatGrid(f,s){
         +'<input type="text" data-m="1" value="'+fmtMiles(+wp.precio||0)+'" '+oi+'precio\',parseMiles(this.value))" style="'+inp+'"/></div>'
         +'<div><label>Cantidad</label>'
         +'<input type="number" min="1" max="200" value="'+(+wp.qty||1)+'" '+oi+'qty\',+this.value)" style="'+inp+'"/></div>'
-        +'<div><label>Dto. unitario %</label>'
+        +'<div><label>'+(f.tipo==='cpm'?'Dto. sobre CPM %':'Dto. unitario %')+'</label>'
         +'<input type="number" id="wd_'+id+'_'+idx+'" min="0" max="100" step="0.01" value="'+formatDtoPct(+wp.dto||0)+'" '+oi+'dto\',+this.value)" style="'+inp+'"/></div>'
         +'<div><label style="color:var(--cy)">Inversión (CLP)</label>'
         +'<input type="text" data-m="1" class="fmt-inv-field" id="wfinv_'+id+'_'+idx+'" inputmode="numeric" placeholder="Ej: 500.000" value="'+(tot.neto?fmtMiles(tot.neto):'')+'" '+oi+'inv\',parseMiles(this.value))" style="'+inpCy+'"/>'
@@ -3525,8 +3562,7 @@ function renderWebPlatGrid(f,s){
         +'<div><label>Impresiones est.</label>'
         +'<input type="text" data-m="1" value="'+fmtMiles(+wp.imp||0)+'" '+oi+'imp\',parseMiles(this.value))" style="'+inp+'"/></div>'
       +'</div>'
-      +'<div class="web-plat-mini" id="wmini_'+id+'_'+idx+'">'+dtoHtml
-        +' · Alcance: <strong>'+f0(tot.alc)+'</strong> usuarios</div>'
+      +'<div class="web-plat-mini" id="wmini_'+id+'_'+idx+'">'+webPlatMiniHtml(f,wp,tot)+'</div>'
     +'</div>';
   }).join('');
   return '<div class="web-plat-wrap" id="web_plat_wrap_'+id+'">'
@@ -3567,8 +3603,13 @@ function updWebPlatField(id,idx,field,value){
   const block=document.getElementById('web_plat_'+id+'_'+idx);
   const invEl=document.getElementById('wfinv_'+id+'_'+idx);
   const invHint=parseMiles(invEl&&invEl.value||'');
+  // Editar otro dato cambia la inversión: el próximo dto. parte de la inversión nueva
+  if(field!=='dto') wp.invBase=0;
   if(field==='qty') wp.qty=Math.max(1,+value||1);
-  else if(field==='dto') applyUnitDtoPct(wp,value);
+  else if(field==='dto'){
+    if(f.tipo==='cpm') applyCpmDto(wp,value);
+    else applyUnitDtoPct(wp,value);
+  }
   else if(f.tipo==='cpm'&&(field==='precio'||field==='imp'||field==='inv')){
     applyCpmTriad(wp,field,value,field==='inv'?value:invHint);
   } else if(field==='precio') wp.precio=+value||0;
@@ -3585,12 +3626,7 @@ function updWebPlatField(id,idx,field,value){
     if(impInp&&document.activeElement!==impInp) impInp.value=fmtMiles(wp.imp||0);
   }
   const mini=document.getElementById('wmini_'+id+'_'+idx);
-  if(mini){
-    mini.innerHTML=(wp.dto>0
-      ? '<span>Bruto: <s style="color:var(--tx3)">$'+f0(tot.bruto)+'</s> · Neto: <strong>$'+f0(tot.neto)+'</strong></span>'
-      : '<span>Inversión: <strong>$'+f0(tot.neto)+'</strong></span>')
-      +' · Alcance: <strong>'+f0(tot.alc)+'</strong> usuarios';
-  }
+  if(mini) mini.innerHTML=webPlatMiniHtml(f,wp,tot);
   updWebFmt(id);
 }
 function updWebPlatInv(id,idx){
