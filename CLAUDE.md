@@ -77,7 +77,7 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
 - Lo ven clientes: los textos del catálogo (`desc`, `marca`, `ref`) no deben llevar notas internas ni de una campaña puntual.
 - Un formato nuevo en una categoría existente aparece solo; una categoría nueva hay que sumarla a `TARIFARIO_SECCIONES`.
 - No van en el tarifario, aunque siguen en la calculadora: Vodcast, Programas, Teleseries y Live Shopping.
-- `oculto:true` en un formato (hoy "5 Tips" y "Cosas que Deberías Saber") lo saca de la lista, el buscador, la plantilla y el
+- `oculto:true` en un formato (hoy "5 Tips", "5 Tips — Megadeportes" y "Cosas que Deberías Saber") lo saca de la lista, el buscador, la plantilla y el
   tarifario; se ve solo si una propuesta ya lo usa (`fmtVisible`), y el importador lo sigue reconociendo.
 - El PDF va protegido (solo ver e imprimir).
 
@@ -180,8 +180,9 @@ pautaPlats:[
 - El libro puede traer la plantilla vacía ("Pauta editorial") y la pauta llenada en otra hoja ("Propuesta Radio"):
   `parsePautaXLSX` usa la hoja visible con más formatos.
 - Con ORIGEN de radio ("Digital Romántica") los nombres cortos se parean por palabra clave (`pautaRadioFmtIdFromName`):
-  historia, posteo/carrusel, cápsula (vivencial → exterior), reel, tiktok, nota, enlace/simulcast (también "simulcat"); cliente o radio
-  según el nombre o la presencia de marca.
+  historia, posteo/carrusel, cápsula (vivencial → exterior), reel, tiktok, nota, enlace/simulcast (también "simulcat").
+  Historia, Nota Web + RRSS, Reel y TikTok son un solo formato, lo produzca el cliente o la radio (`rad_*_radio`, tarifa más alta);
+  los `rad_*_cliente` quedan ocultos para propuestas antiguas y al importar llevan al vigente (`unidoEn`, `fmtIdVigente`).
 - `formato_id` solo se usa si el nombre del Excel se parece al formato (`pautaFmtIdTrusted`): al copiar filas suele quedar desfasado.
 - Cada fila es una radio del formato (`applyPautaRadioEntry`): estación desde ORIGEN, impresiones de la fila y precio
   desde `VALOR`/inversión. Filas de otra radio con la misma temática y etapa se suman como otra radio del mismo formato.

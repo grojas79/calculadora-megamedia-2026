@@ -1391,117 +1391,117 @@ const CATS=[
        desc:'Enlace en la radio/canal con el programa al aire en el horario de la acción. Duración aproximada: 3 minutos.',
        ref:'',
        tipo:'fijo',
-       precios:{CAROLINA:1000000, ROMANTICA:800000, INFINITA:800000, DISNEY:800000},
+       precios:{CAROLINA:1350000, ROMANTICA:1080000, INFINITA:1080000, DISNEY:1080000},
        imps:{CAROLINA:4000, ROMANTICA:1000, INFINITA:2000, DISNEY:1000},
-       precio:1000000, imp:4000},
+       precio:1350000, imp:4000},
       {id:'rad_simulcat_ext', radioType:'radio', name:'Enlace SimulCast (exterior)', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Radio · TV App · Mega Go · Zapping · FM',
        marca:'Mención de marca + cobertura del lugar del evento',
        desc:'Enlace en exterior con el programa que se encuentre al aire en el horario del evento. Duración aproximada: 3 minutos.',
        ref:'',
        tipo:'fijo',
-       precios:{CAROLINA:1500000, ROMANTICA:1300000, INFINITA:1300000, DISNEY:1300000},
+       precios:{CAROLINA:2030000, ROMANTICA:1760000, INFINITA:1760000, DISNEY:1760000},
        imps:{CAROLINA:4000, ROMANTICA:1000, INFINITA:2000, DISNEY:1000},
-       precio:1500000, imp:4000},
-      {id:'rad_historia_cliente', radioType:'radio', name:'Historia Producida por Cliente', tag:'Precio fijo', tagCls:'tag-fijo',
+       precio:2030000, imp:4000},
+      {id:'rad_historia_cliente', oculto:true, unidoEn:'rad_historia_radio', radioType:'radio', name:'Historia Producida por Cliente', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram',
        marca:'Gráfica o video de la marca',
        desc:'Publicamos el material que nos envía la marca (30") en el IG de la radio.',
        ref:'',
        tipo:'fijo',
-       precios:{CAROLINA:150000, ROMANTICA:100000, INFINITA:100000, DISNEY:100000},
-       imps:{CAROLINA:6000, ROMANTICA:800, INFINITA:1000, DISNEY:800},
-       precio:150000, imp:6000},
-      {id:'rad_historia_radio', radioType:'radio', name:'Historia Producida por Radio', tag:'Precio fijo', tagCls:'tag-fijo',
-       plat:'Instagram',
-       marca:'Logo + etiqueta de la marca y/o URL',
-       desc:'Historia informativa de 30" en IG en base a los pilares de la campaña.',
-       ref:'https://www.instagram.com/reel/DQFc33AkYMy/',
-       tipo:'fijo',
-       precios:{CAROLINA:200000, ROMANTICA:150000, INFINITA:150000, DISNEY:150000},
+       precios:{CAROLINA:200000, ROMANTICA:140000, INFINITA:140000, DISNEY:140000},
        imps:{CAROLINA:6000, ROMANTICA:800, INFINITA:1000, DISNEY:800},
        precio:200000, imp:6000},
-      {id:'rad_nota_web_cliente', radioType:'radio', name:'Nota Web + RRSS Producido por Cliente', tag:'Precio fijo', tagCls:'tag-fijo',
+      {id:'rad_historia_radio', radioType:'radio', name:'Historia en Instagram', tag:'Precio fijo', tagCls:'tag-fijo',
+       plat:'Instagram',
+       marca:'Logo + etiqueta de la marca y/o URL',
+       desc:'Historia de 30" en el IG de la radio, producida por la radio en base a los pilares de la campaña o con el material que envíe la marca.',
+       ref:'https://www.instagram.com/reel/DQFc33AkYMy/',
+       tipo:'fijo',
+       precios:{CAROLINA:270000, ROMANTICA:200000, INFINITA:200000, DISNEY:200000},
+       imps:{CAROLINA:6000, ROMANTICA:800, INFINITA:1000, DISNEY:800},
+       precio:270000, imp:6000},
+      {id:'rad_nota_web_cliente', oculto:true, unidoEn:'rad_nota_web_radio', radioType:'radio', name:'Nota Web + RRSS Producido por Cliente', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Web · Instagram',
        marca:'Gráfica o video de la marca',
        desc:'Publicamos la nota web enviada por el cliente, con difusión adicional en 2 stories de IG.',
        ref:'',
        tipo:'fijo',
-       precios:{CAROLINA:400000, ROMANTICA:350000, INFINITA:400000, DISNEY:350000},
+       precios:{CAROLINA:540000, ROMANTICA:470000, INFINITA:540000, DISNEY:470000},
        imps:{CAROLINA:8000, ROMANTICA:1600, INFINITA:2000, DISNEY:1600},
-       precio:400000, imp:8000},
-      {id:'rad_nota_web_radio', radioType:'radio', name:'Nota Web + RRSS Producido por Radio', tag:'Precio fijo', tagCls:'tag-fijo',
+       precio:540000, imp:8000},
+      {id:'rad_nota_web_radio', radioType:'radio', name:'Nota Web + RRSS', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Web · Instagram',
        marca:'Mención de la marca + enlaces',
-       desc:'Nota web producida por la radio en base a la campaña del cliente, con difusión adicional en 2 stories de IG.',
+       desc:'Nota web producida por la radio en base a la campaña o enviada por el cliente, con difusión adicional en 2 stories de IG.',
        ref:'https://www.carolina.cl/noticias/2025/08/22/como-elegir-juguetes-interactivos-para-mantener-entretenido-a-tu-gato.html',
        tipo:'fijo',
-       precios:{CAROLINA:450000, ROMANTICA:400000, INFINITA:450000, DISNEY:400000},
+       precios:{CAROLINA:610000, ROMANTICA:540000, INFINITA:610000, DISNEY:540000},
        imps:{CAROLINA:8000, ROMANTICA:1600, INFINITA:2000, DISNEY:1600},
-       precio:450000, imp:8000},
+       precio:610000, imp:8000},
       {id:'rad_pack_capsula', radioType:'radio', name:'Pack Cápsula Patrocinada (en radio)', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram · TikTok',
        marca:'Logo + mención + IG colaborativo',
        desc:'Cápsula informativa mensual sobre la campaña vigente de la marca. Duración aproximada: 1 hora.',
        ref:'https://www.instagram.com/reel/DRuYr0NkYFl/',
        tipo:'fijo',
-       precios:{CAROLINA:800000, ROMANTICA:700000, INFINITA:700000, DISNEY:700000},
+       precios:{CAROLINA:1080000, ROMANTICA:950000, INFINITA:950000, DISNEY:950000},
        imps:{CAROLINA:140000, ROMANTICA:120000, INFINITA:130000, DISNEY:120000},
-       precio:800000, imp:140000},
+       precio:1080000, imp:140000},
       {id:'rad_pack_vivencial', radioType:'radio', name:'Pack Cápsula Vivencial Patrocinada (exterior)', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram · TikTok',
        marca:'Logo + mención + IG colaborativo',
        desc:'Uno de nuestros locutores sale a las calles una vez al mes para realizar una dinámica vinculada a la marca y sus campañas (preguntas y respuestas, recorrido por el local, etc.). Duración aproximada: 1h30.',
        ref:'https://www.instagram.com/reel/DSLe12xkYZX/',
        tipo:'fijo',
-       precios:{CAROLINA:1000000, ROMANTICA:900000, INFINITA:900000, DISNEY:900000},
+       precios:{CAROLINA:1350000, ROMANTICA:1220000, INFINITA:1220000, DISNEY:1220000},
        imps:{CAROLINA:140000, ROMANTICA:120000, INFINITA:130000, DISNEY:120000},
-       precio:1000000, imp:140000},
+       precio:1350000, imp:140000},
       {id:'rad_post_carrusel', radioType:'radio', name:'Post Imagen / Carrusel Patrocinado Producido por Radio', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram',
        marca:'Logo + IG colaborativo',
        desc:'En base a las imágenes que envíe la marca, armamos un post informativo (imagen o carrusel) para el feed de IG.',
        ref:'https://www.instagram.com/p/DQFrtZQjcF-/',
        tipo:'fijo',
-       precios:{CAROLINA:350000, ROMANTICA:250000, INFINITA:250000, DISNEY:250000},
+       precios:{CAROLINA:470000, ROMANTICA:340000, INFINITA:340000, DISNEY:340000},
        imps:{CAROLINA:70000, ROMANTICA:50000, INFINITA:60000, DISNEY:40000},
-       precio:350000, imp:70000},
-      {id:'rad_reel_cliente', radioType:'radio', name:'Reel Patrocinado Producido por Cliente', tag:'Precio fijo', tagCls:'tag-fijo',
+       precio:470000, imp:70000},
+      {id:'rad_reel_cliente', oculto:true, unidoEn:'rad_reel_radio', radioType:'radio', name:'Reel Patrocinado Producido por Cliente', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram',
        marca:'Gráfica o video de la marca',
        desc:'El cliente envía el material listo para publicar en el IG de la radio.',
        ref:'',
        tipo:'fijo',
-       precios:{CAROLINA:450000, ROMANTICA:350000, INFINITA:350000, DISNEY:350000},
+       precios:{CAROLINA:610000, ROMANTICA:470000, INFINITA:470000, DISNEY:470000},
        imps:{CAROLINA:40000, ROMANTICA:20000, INFINITA:30000, DISNEY:20000},
-       precio:450000, imp:40000},
-      {id:'rad_reel_radio', radioType:'radio', name:'Reel Patrocinado Producido por Radio', tag:'Precio fijo', tagCls:'tag-fijo',
+       precio:610000, imp:40000},
+      {id:'rad_reel_radio', radioType:'radio', name:'Reel Patrocinado', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram',
        marca:'Logo + mención + IG colaborativo',
-       desc:'Reel patrocinado producido por la radio en base a los pilares de la campaña. Duración aproximada: 1 hora.',
+       desc:'Reel producido por la radio en base a los pilares de la campaña (duración aproximada: 1 hora) o con el material listo que envíe el cliente.',
        ref:'https://www.instagram.com/reel/DRuYr0NkYFl/',
        tipo:'fijo',
-       precios:{CAROLINA:500000, ROMANTICA:400000, INFINITA:400000, DISNEY:400000},
+       precios:{CAROLINA:680000, ROMANTICA:540000, INFINITA:540000, DISNEY:540000},
        imps:{CAROLINA:40000, ROMANTICA:20000, INFINITA:30000, DISNEY:20000},
-       precio:500000, imp:40000},
-      {id:'rad_tiktok_cliente', radioType:'radio', name:'TikTok Patrocinado Producido por Cliente', tag:'Precio fijo', tagCls:'tag-fijo',
+       precio:680000, imp:40000},
+      {id:'rad_tiktok_cliente', oculto:true, unidoEn:'rad_tiktok_radio', radioType:'radio', name:'TikTok Patrocinado Producido por Cliente', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'TikTok',
        marca:'Gráfica o video de la marca',
        desc:'El cliente envía el material listo para publicar en el TikTok de la radio.',
        ref:'',
        tipo:'fijo',
-       precios:{CAROLINA:450000, ROMANTICA:350000, INFINITA:350000, DISNEY:350000},
+       precios:{CAROLINA:610000, ROMANTICA:470000, INFINITA:470000, DISNEY:470000},
        imps:{CAROLINA:100000, ROMANTICA:100000, INFINITA:100000, DISNEY:100000},
-       precio:450000, imp:100000},
-      {id:'rad_tiktok_radio', radioType:'radio', name:'TikTok Patrocinado Producido por Radio', tag:'Precio fijo', tagCls:'tag-fijo',
+       precio:610000, imp:100000},
+      {id:'rad_tiktok_radio', radioType:'radio', name:'TikTok Patrocinado', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'TikTok',
        marca:'Logo + mención',
-       desc:'TikTok patrocinado producido por la radio en base a la campaña. Duración aproximada: 1 hora.',
+       desc:'TikTok producido por la radio en base a la campaña (duración aproximada: 1 hora) o con el material listo que envíe el cliente.',
        ref:'https://www.tiktok.com/@radiocarolina/video/7562302822608309511?lang=es',
        tipo:'fijo',
-       precios:{CAROLINA:500000, ROMANTICA:400000, INFINITA:400000, DISNEY:400000},
+       precios:{CAROLINA:680000, ROMANTICA:540000, INFINITA:540000, DISNEY:540000},
        imps:{CAROLINA:100000, ROMANTICA:100000, INFINITA:100000, DISNEY:100000},
-       precio:500000, imp:100000},
+       precio:680000, imp:100000},
     ]
   }
   ,
@@ -1598,7 +1598,7 @@ const CATS=[
        plat:'Instagram · YouTube Shorts · TikTok · Megadeportes',
        marca:'Logo + mención',
        desc:'5 consejos o datos clave de un tema deportivo con integración de marca. Formato vertical para RRSS.',
-       ref:'', tipo:'fijo', precio:1400000, imp:25000},
+       ref:'', oculto:true, tipo:'fijo', precio:1400000, imp:25000},
       {id:'md_entrevista',  name:'Entrevista a Rostro — Megadeportes', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram · YouTube Shorts · TikTok · Megadeportes',
        marca:'Presencia de marca + mención',
@@ -2042,8 +2042,13 @@ function isLsPackFmtId(id){
 function isLsDisplayPaidMediaFmt(f){
   return !!(f&&isLsPackFmtId(f.id));
 }
+// Formatos unidos en otro (unidoEn, ej. "Producido por Cliente" → el de radio): el id antiguo lleva al vigente
+function fmtIdVigente(id){
+  const f=allFmts().find(x=>x.id===id);
+  return f&&f.unidoEn||id;
+}
 function pautaFmtByTemplateOrId(entry){
-  const fmtId=String(entry&&entry.fmtId||'').trim();
+  const fmtId=fmtIdVigente(String(entry&&entry.fmtId||'').trim());
   if(fmtId){
     const byId=allFmts().find(x=>x.id===fmtId);
     if(byId&&pautaFmtIdTrusted(entry,byId)) return byId;
@@ -7850,7 +7855,7 @@ function pautaCatalogFmtForEntry(e){
   if(!e) return null;
   const byTemplate=pautaFmtByTemplateOrId(e);
   if(byTemplate) return byTemplate;
-  const id=String(e.fmtId||'').trim();
+  const id=fmtIdVigente(String(e.fmtId||'').trim());
   if(id){
     const byId=allFmts().find(f=>f.id===id);
     if(byId) return byId;
@@ -8667,7 +8672,7 @@ function pautaFmtAllowedInCtx(fmt,entry){
   return isPautaEditorialFmt(fmt);
 }
 function pautaFmtCandidates(entry){
-  return allFmts().filter(x=>!x.customType&&pautaFmtAllowedInCtx(x,entry));
+  return allFmts().filter(x=>!x.customType&&!x.unidoEn&&pautaFmtAllowedInCtx(x,entry));
 }
 function pautaEntrySignals(entry){
   const plats=[];
@@ -9344,19 +9349,15 @@ function resolveGraficaFeedMatch(entry,n){
   return{fmt:best.fmt,score:best.score,method:'grafica-feed',breakdown:best.breakdown};
 }
 // RRSS Radios: la pauta de radio usa nombres cortos ("Historias (Radios)", "Posteo/carrusel", "Cápsula vivencial"),
-// así que se parean por palabra clave. Cliente o radio según el nombre o la presencia de marca.
+// así que se parean por palabra clave. Producido por cliente o por radio es el mismo formato.
 function pautaRadioFmtIdFromName(entry,n){
   if(!n) return '';
-  const marca=normPauta(entry&&entry.marca);
-  const prod=/cliente/.test(n)?'cliente'
-    :/producid[oa] por radio/.test(n)?'radio'
-    :/grafica o video de la marca|material de la marca/.test(marca)?'cliente':'radio';
   if(/simulcat|simulcast|enlace/.test(n)) return /exterior|externo|terreno/.test(n)?'rad_simulcat_ext':'rad_simulcat_radio';
-  if(/\bnota\b/.test(n)) return 'rad_nota_web_'+prod;
+  if(/\bnota\b/.test(n)) return 'rad_nota_web_radio';
   if(/capsula|\bpack\b/.test(n)) return /vivencial|exterior|calle/.test(n)?'rad_pack_vivencial':'rad_pack_capsula';
-  if(/historia|stories|story/.test(n)) return 'rad_historia_'+prod;
-  if(/\breel/.test(n)) return 'rad_reel_'+prod;
-  if(/tiktok/.test(n)) return 'rad_tiktok_'+prod;
+  if(/historia|stories|story/.test(n)) return 'rad_historia_radio';
+  if(/\breel/.test(n)) return 'rad_reel_radio';
+  if(/tiktok/.test(n)) return 'rad_tiktok_radio';
   if(/\bpost|carrusel|imagen|feed/.test(n)) return 'rad_post_carrusel';
   return '';
 }
@@ -9378,7 +9379,7 @@ function pautaFmtIdTrusted(entry,f){
 }
 function matchFormatoEntry(entry){
   const n=normPauta(entry.tipoContenido);
-  const fmtId=(entry.fmtId||'').trim();
+  const fmtId=fmtIdVigente((entry.fmtId||'').trim());
   if(fmtId){
     const byId=allFmts().find(x=>x.id===fmtId);
     if(byId&&pautaFmtIdTrusted(entry,byId)&&pautaFmtImportAllowed(byId,entry)){
