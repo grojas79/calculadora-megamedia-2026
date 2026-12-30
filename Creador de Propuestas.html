@@ -963,11 +963,11 @@ const CATS=[
        plat:'Instagram · YouTube Shorts · TikTok · Facebook Mega',
        marca:'Logo + mención',
        desc:'5 consejos o datos clave de un tema vinculado a la marca, en formato vertical para RRSS. Distribución multiplataforma Mega.',
-       ref:'', tipo:'fijo', precio:1800000, imp:50000},
+       ref:'', oculto:true, tipo:'fijo', precio:1800000, imp:50000},
       {id:'backstage',       name:'Backstage',                          tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram · YouTube Shorts · TikTok · Facebook Mega',
        marca:'Logo + mención',
-       desc:'Contenido detrás de cámaras con integración de marca. Formato dinámico y cercano para RRSS.',
+       desc:'Registro tras bambalinas de un evento o de una grabación, con integración de marca. Formato dinámico y cercano para RRSS.',
        ref:'', tipo:'fijo', precio:1500000, imp:50000},
       {id:'comunicado',      name:'Comunicado de Prensa',               tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Mega.cl o Meganoticias.cl',
@@ -1002,7 +1002,7 @@ const CATS=[
        plat:'Instagram · YouTube Shorts · TikTok · Facebook Mega',
        marca:'Logo + mención',
        desc:'Formato informativo-entretenido con datos o consejos clave sobre un tema de marca. Distribución multiplataforma Mega.',
-       ref:'', tipo:'fijo', precio:1900000, imp:50000},
+       ref:'', oculto:true, tipo:'fijo', precio:1900000, imp:50000},
       {id:'desafio_mega',    name:'Desafío Mega',                       tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram · YouTube Shorts · TikTok · Facebook Mega',
        marca:'Logo + mención',
@@ -1185,7 +1185,7 @@ const CATS=[
       {id:'mejores_momentos',name:'Mejores Momentos RRSS',              tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram · Facebook · YouTube Shorts del programa',
        marca:'Logo + mención',
-       desc:'Cápsulas de momentos destacados del programa con integración de marca. 2x por semana (8x al mes).',
+       desc:'Cápsulas con los mejores momentos de un programa específico, auspiciadas con el logo de la marca. 2x por semana (8x al mes).',
        ref:'https://www.instagram.com/mega.tv/reel/C5mPTs9vrQe/',
        tipo:'fijo', precio:1000000, imp:50000, progType:'programa'},
       {id:'momento_tiktok',  name:'Momento TikTok (Meganoticias)',      tag:'Precio fijo', tagCls:'tag-fijo',
@@ -1248,7 +1248,7 @@ const CATS=[
       {id:'story_trafico',   name:'Story para derivar tráfico hacia la compra', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram Mega · Facebook Mega',
        marca:'Logo',
-       desc:'Story publicada con link directo para derivar tráfico hacia la compra o landing del cliente. Mismo alcance y distribución que el Story con Link al evento.',
+       desc:'Story publicada con link directo para derivar tráfico hacia la compra o landing del cliente.',
        ref:'', tipo:'fijo', precio:600000, imp:15000},
       {id:'story_tx_oficial', name:'Story para derivar tráfico hacia la transmisión oficial', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram Stories Mega · Facebook Stories Mega',
@@ -1385,7 +1385,7 @@ const CATS=[
   {
     id:'radios', label:'RRSS Radios (Carolina · Romántica · Infinita · Disney)', cls:'rad',
     fmts:[
-      {id:'rad_simulcat_radio', radioType:'radio', name:'Enlace Simulcat (en radio)', tag:'Precio fijo', tagCls:'tag-fijo',
+      {id:'rad_simulcat_radio', radioType:'radio', name:'Enlace SimulCast (en radio)', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Radio · TV App · Mega Go · Zapping · FM',
        marca:'Mención de marca',
        desc:'Enlace en la radio/canal con el programa al aire en el horario de la acción. Duración aproximada: 3 minutos.',
@@ -1394,7 +1394,7 @@ const CATS=[
        precios:{CAROLINA:1000000, ROMANTICA:800000, INFINITA:800000, DISNEY:800000},
        imps:{CAROLINA:4000, ROMANTICA:1000, INFINITA:2000, DISNEY:1000},
        precio:1000000, imp:4000},
-      {id:'rad_simulcat_ext', radioType:'radio', name:'Enlace Simulcat (exterior)', tag:'Precio fijo', tagCls:'tag-fijo',
+      {id:'rad_simulcat_ext', radioType:'radio', name:'Enlace SimulCast (exterior)', tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Radio · TV App · Mega Go · Zapping · FM',
        marca:'Mención de marca + cobertura del lugar del evento',
        desc:'Enlace en exterior con el programa que se encuentre al aire en el horario del evento. Duración aproximada: 3 minutos.',
@@ -1547,7 +1547,7 @@ const CATS=[
       {id:'prog_mejores',    name:'Mejores Momentos',                  tag:'Precio fijo', tagCls:'tag-fijo',
        plat:'Instagram · Facebook · YouTube Shorts del programa',
        marca:'Logo + mención',
-       desc:'Cápsulas de momentos destacados del programa con integración de marca. 2x por semana (8x al mes).',
+       desc:'Cápsulas con los mejores momentos de un programa específico, auspiciadas con el logo de la marca. 2x por semana (8x al mes).',
        ref:'https://www.instagram.com/mega.tv/reel/C5mPTs9vrQe/',
        tipo:'fijo', precio:1000000, imp:50000, progType:'programa'},
       {id:'prog_react',      name:'React',                             tag:'Precio fijo', tagCls:'tag-fijo',
@@ -1838,7 +1838,7 @@ const CATS=[
        marca:'Video pre-roll / mid-roll',
        desc:'Video pre-roll o mid-roll en el player digital de Mega y Meganoticias. Cobro por CPM.',
        ref:'',
-       tipo:'cpm', precio:5500, imp:250000},
+       tipo:'cpm', precio:7000, imp:250000},
       {id:'banner_display',  name:'Banner Display Web',                 tag:'CPM', tagCls:'tag-cpm',
        plat:'Mega.cl · Meganoticias.cl · Red display Megamedia',
        marca:'Formato gráfico display',
@@ -1898,7 +1898,7 @@ const CATS=[
        marca:'Auspicio gráfico exclusivo',
        desc:'Skin gráfico de marca que envuelve nuestra Señal en Vivo, máxima visibilidad en desktop y mobile web.',
        ref:'',
-       tipo:'fijo', precio:7000000, imp:1400000},
+       tipo:'fijo', precio:5000000, imp:1500000},
       {id:'skin_video_cpm',  name:'Skin Branding + Video CPM',          tag:'CPM', tagCls:'tag-cpm',
        plat:'Señal en vivo (SEV) · Mega.cl · Meganoticias.cl',
        marca:'Formato gráfico + video sobre SEV',
@@ -4218,6 +4218,9 @@ function saveFmtNavState(){
 function megaGroupForCat(catId){
   return NAV_MEGA_GROUPS.find(mg=>mg.catIds.includes(catId))||null;
 }
+// Formatos con oculto:true no se ofrecen (lista, buscador, plantilla, tarifario); se ven solo si una propuesta ya los usa
+function fmtVisible(f){ return !f.oculto||!!(STATE[f.id]&&STATE[f.id].active); }
+function visibleFmts(cat){ return (cat&&cat.fmts||[]).filter(fmtVisible); }
 function countActiveInCat(cat){
   return (cat.fmts||[]).filter(f=>STATE[f.id]&&STATE[f.id].active).length;
 }
@@ -4230,7 +4233,7 @@ function countActiveInMega(mg){
 function totalInMega(mg){
   return (mg.catIds||[]).filter(catPermitida).reduce((n,id)=>{
     const cat=CATS.find(c=>c.id===id);
-    return n+(cat&&cat.fmts?cat.fmts.length:0);
+    return n+visibleFmts(cat).length;
   },0);
 }
 function lsFmtUiSection(f){
@@ -4301,9 +4304,9 @@ function updateCatNavBadges(){
     const active=countActiveInCat(cat);
     const badge=document.getElementById('cat_count_'+cat.id);
     if(badge){
-      badge.textContent=active>0?String(active):String(cat.fmts.length);
+      badge.textContent=active>0?String(active):String(visibleFmts(cat).length);
       badge.classList.toggle('active',active>0);
-      badge.title=active>0?(active+' activo'+(active===1?'':'s')):cat.fmts.length+' formatos';
+      badge.title=active>0?(active+' activo'+(active===1?'':'s')):visibleFmts(cat).length+' formatos';
     }
   });
   applyUsedOnlyClasses();
@@ -4324,7 +4327,7 @@ function applyUsedOnlyClasses(){
     }
     const btn=document.getElementById('cat_more_'+cat.id);
     if(btn){
-      const rest=cat.fmts.length-active;
+      const rest=visibleFmts(cat).length-active;
       btn.hidden=!active||!rest;
       btn.textContent=filtered
         ?'+ Ver '+rest+' formato'+(rest===1?'':'s')+' más de '+(CAT_LABELS_SHORT[cat.id]||cat.label)
@@ -4494,7 +4497,7 @@ function filtrarFormatos(q){
   const matches=[];
   CATS.forEach(cat=>{
     if(!catPermitida(cat.id)) return;
-    cat.fmts.forEach(f=>{
+    visibleFmts(cat).forEach(f=>{
       const name=(f.name||'').toLowerCase();
       if(name.includes(term)) matches.push({f, cat});
     });
@@ -4640,7 +4643,7 @@ function renderCatBody(cat){
       </div>`;
     }).join('');
   }
-  return cat.fmts.map(renderFmtItem).join('');
+  return visibleFmts(cat).map(renderFmtItem).join('');
 }
 function renderCatGroup(cat){
   const active=countActiveInCat(cat);
@@ -4650,7 +4653,7 @@ function renderCatGroup(cat){
     <div class="cat-label ${cat.cls}" role="button" tabindex="0" onclick="toggleCatGroup('${cat.id}',event)">
       <span class="cat-chev">▸</span>
       <span>${label}</span>
-      <span class="cat-count${active?' active':''}" id="cat_count_${cat.id}" title="${active?active+' activos':cat.fmts.length+' formatos'}">${active||cat.fmts.length}</span>
+      <span class="cat-count${active?' active':''}" id="cat_count_${cat.id}" title="${active?active+' activos':visibleFmts(cat).length+' formatos'}">${active||visibleFmts(cat).length}</span>
     </div>
     <div class="cat-group-body">${renderCatBody(cat)}
       <button type="button" class="cat-more-btn" id="cat_more_${cat.id}" hidden onclick="toggleCatShowAll('${cat.id}',event)"></button>
@@ -7291,15 +7294,11 @@ async function exportarPDF(){
 // ── Exportar Tarifario (PDF para clientes) ───────────────────────────────
 // Sale del catálogo (CATS), nunca de STATE: no lleva descuentos, precios editados ni formatos
 // personalizados de una propuesta. Siempre en CLP. PDF con texto real, protegido contra edición.
+// No van en el tarifario (sí en la calculadora): Vodcast, Programas, Teleseries y Live Shopping.
 const TARIFARIO_SECCIONES=[
   {titulo:'Contenido Editorial',cats:['rrss'],grupo:tarifarioMarca,
    grupos:[['mega','Mega'],['meganoticias','Meganoticias'],['both','Mega + Meganoticias']]},
-  {titulo:'Vodcast Megamedia',cats:['vodcast']},
-  {titulo:'Programas',cats:['programas']},
-  {titulo:'Teleseries',cats:['teleseries']},
   {titulo:'Megadeportes',cats:['megadeportes']},
-  {titulo:'Live Shopping by Mega',cats:['liveshopping'],grupo:f=>lsFmtUiSection(f),
-   grupos:LS_UI_SECTIONS.map(x=>[x.id,x.label])},
   {titulo:'RRSS Radios',cats:['radios'],radios:true},
   {titulo:'Web, Display y Señal en Vivo',cats:['web']},
   {titulo:'Producción e Influencers',cats:['produccion','influencers']}
@@ -7311,7 +7310,7 @@ function tarifarioMarca(f){
 }
 function tarifarioSecciones(){
   return TARIFARIO_SECCIONES.map(sec=>{
-    const fmts=sec.cats.flatMap(id=>(CATS.find(c=>c.id===id)||{fmts:[]}).fmts).filter(f=>!f.customType&&!f.sourceFmtId);
+    const fmts=sec.cats.flatMap(id=>(CATS.find(c=>c.id===id)||{fmts:[]}).fmts).filter(f=>!f.customType&&!f.sourceFmtId&&!f.oculto);
     let grupos=[{label:'',fmts}];
     if(sec.grupo){
       const ids=sec.grupos.map(g=>g[0]);
@@ -7792,7 +7791,7 @@ function isPautaComercialFmt(f){
   return !!(cat&&cat.id==='web');
 }
 function isPautaTemplateMainFmt(f){
-  if(!f||isPautaImportExcludedFmt(f)) return false;
+  if(!f||f.oculto||isPautaImportExcludedFmt(f)) return false;
   if(isLsDisplayPaidMediaFmt(f)) return false;
   return !isPautaComercialFmt(f);
 }
@@ -9352,7 +9351,7 @@ function pautaRadioFmtIdFromName(entry,n){
   const prod=/cliente/.test(n)?'cliente'
     :/producid[oa] por radio/.test(n)?'radio'
     :/grafica o video de la marca|material de la marca/.test(marca)?'cliente':'radio';
-  if(/simulcat|enlace/.test(n)) return /exterior|externo|terreno/.test(n)?'rad_simulcat_ext':'rad_simulcat_radio';
+  if(/simulcat|simulcast|enlace/.test(n)) return /exterior|externo|terreno/.test(n)?'rad_simulcat_ext':'rad_simulcat_radio';
   if(/\bnota\b/.test(n)) return 'rad_nota_web_'+prod;
   if(/capsula|\bpack\b/.test(n)) return /vivencial|exterior|calle/.test(n)?'rad_pack_vivencial':'rad_pack_capsula';
   if(/historia|stories|story/.test(n)) return 'rad_historia_'+prod;

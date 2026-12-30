@@ -70,12 +70,15 @@ del repo como Root Directory. `vercel.json` sirve `Creador de Propuestas.html` e
 ## Exportar Tarifario (PDF para clientes)
 
 - Botón "Exportar Tarifario" (`exportarTarifario`, jsPDF; `.full-access-only`): PDF A4 horizontal con logo Megamedia Digital,
-  portada, contenido, y todos los formatos por sección (`TARIFARIO_SECCIONES`) con plataformas, call to action / temática (`desc`),
+  portada, contenido y los formatos por sección (`TARIFARIO_SECCIONES`) con plataformas, call to action / temática (`desc`),
   presencia de marca, impresiones estimadas, ejemplo (`ref`, enlace) y valor unitario (precio fijo o CPM; radios con una columna por radio).
 - Sale siempre del catálogo (`CATS`) y en CLP, nunca de `STATE`: sin descuentos, ediciones de la propuesta ni formatos
   personalizados (`customType`). Sin precio de catálogo (Producción, Influencers) sale "A cotizar".
 - Lo ven clientes: los textos del catálogo (`desc`, `marca`, `ref`) no deben llevar notas internas ni de una campaña puntual.
 - Un formato nuevo en una categoría existente aparece solo; una categoría nueva hay que sumarla a `TARIFARIO_SECCIONES`.
+- No van en el tarifario, aunque siguen en la calculadora: Vodcast, Programas, Teleseries y Live Shopping.
+- `oculto:true` en un formato (hoy "5 Tips" y "Cosas que Deberías Saber") lo saca de la lista, el buscador, la plantilla y el
+  tarifario; se ve solo si una propuesta ya lo usa (`fmtVisible`), y el importador lo sigue reconociendo.
 - El PDF va protegido (solo ver e imprimir).
 
 ## Pauta Excel e importación de formatos
@@ -177,7 +180,7 @@ pautaPlats:[
 - El libro puede traer la plantilla vacía ("Pauta editorial") y la pauta llenada en otra hoja ("Propuesta Radio"):
   `parsePautaXLSX` usa la hoja visible con más formatos.
 - Con ORIGEN de radio ("Digital Romántica") los nombres cortos se parean por palabra clave (`pautaRadioFmtIdFromName`):
-  historia, posteo/carrusel, cápsula (vivencial → exterior), reel, tiktok, nota, enlace/simulcat; cliente o radio
+  historia, posteo/carrusel, cápsula (vivencial → exterior), reel, tiktok, nota, enlace/simulcast (también "simulcat"); cliente o radio
   según el nombre o la presencia de marca.
 - `formato_id` solo se usa si el nombre del Excel se parece al formato (`pautaFmtIdTrusted`): al copiar filas suele quedar desfasado.
 - Cada fila es una radio del formato (`applyPautaRadioEntry`): estación desde ORIGEN, impresiones de la fila y precio
